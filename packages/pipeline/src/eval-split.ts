@@ -62,7 +62,8 @@ export async function evalSplit(goldPath = paths.goldSet): Promise<SplitEvalResu
       hadithId: row.hadithId,
       book: row.book,
       refNumber: row.refNumber ?? 1,
-      clusterId: null,
+      // Eval does not cluster; the M1 contract still wants a positive id.
+      clusterId: 1,
       arabicText: row.arabicText,
     });
 

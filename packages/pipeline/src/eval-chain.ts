@@ -65,7 +65,8 @@ export async function evalChain(goldPath = paths.goldSet): Promise<ChainEvalResu
       hadithId: row.hadithId,
       book: row.book,
       refNumber: row.refNumber ?? 1,
-      clusterId: null,
+      // Eval does not cluster; the M1 contract still wants a positive id.
+      clusterId: 1,
       arabicText: row.arabicText,
     });
     const predicted = chainsFromSplit(split);
