@@ -15,7 +15,7 @@ than assumed.
 | Size | Bukhari ≈ 9.4 MB, Muslim ≈ 8.3 MB |
 | Arabic | Fully vocalised (tashkeel) |
 | Bukhari numbering | `1..7563` — the required reference sequence |
-| Muslim numbering | `1..3033` with decimal suffixes — Abd al-Baqi numbering |
+| Muslim numbering | `arabicnumber` is a **string** with decimal suffixes (`"8.01"`, `"222.02"`) — Abd al-Baqi numbering; `hadithnumber` is Dar al-Salam `1..7563` |
 
 **Caveat, recorded honestly:** the dataset owner does not document where the
 text came from; its `References.md` lists `sunnah.com` among sources, and

@@ -39,6 +39,9 @@ function chain(
     needsReview: false,
     notes: [],
     origin: 'rules',
+    groupId: `bukhari:${refNumber}`,
+    branchIndex: 0,
+    branchCount: 1,
   };
 }
 
@@ -142,6 +145,9 @@ describe('resolveChains', () => {
       needsReview: false,
       notes: [],
       origin: 'rules',
+      groupId: 'bukhari:9',
+      branchIndex: 0,
+      branchCount: 1,
     };
 
     const [resolved] = resolveChains([raw], { narrators: table });
@@ -162,6 +168,9 @@ describe('resolveChains', () => {
       needsReview: false,
       notes: [],
       origin: 'rules',
+      groupId: 'bukhari:9',
+      branchIndex: 0,
+      branchCount: 1,
     };
 
     expect(() => resolveChains([raw], { narrators: table })).toThrow(/has no narrator entry/);
