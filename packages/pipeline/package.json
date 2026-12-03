@@ -9,6 +9,9 @@
     "extract-chain": "tsx src/extract-chain.ts",
     "narrators": "tsx src/narrators.ts",
     "build-graph": "tsx src/build-graph.ts",
+    "eval:split": "tsx src/eval-split.ts",
+    "eval:chain": "tsx src/eval-chain.ts",
+    "eval:stats": "tsx src/eval-stats.ts",
     "all": "tsx src/build-all.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests"

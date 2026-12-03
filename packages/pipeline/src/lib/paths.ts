@@ -41,8 +41,10 @@ export const paths = {
   llmCacheDir: resolve(outDir, 'llm-cache'),
   goldSplit: resolve(goldDir, 'split-v1.jsonl'),
   goldChains: resolve(goldDir, 'chains-v1.jsonl'),
+  goldSet: resolve(goldDir, 'gold-50.jsonl'),
   evalSplit: resolve(outDir, 'eval-split.json'),
   evalChains: resolve(outDir, 'eval-chains.json'),
+  evalStats: resolve(outDir, 'eval-stats.json'),
   stats: resolve(repoRoot, 'docs', 'stats.md'),
   coverage: resolve(repoRoot, 'docs', 'm2-coverage.md'),
 } as const;
