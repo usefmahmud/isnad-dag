@@ -24,13 +24,21 @@ import { originalSlice, stripDiacritics, stripWithMap, trimVerbatim } from './ar
 
 /** Text that trails a Companion's name and is not part of it. */
 const NAME_TAIL =
-  /\s+(?:رض[يى]\s+الله\s+عن(?:ه|هما|هم|ها|هن)|رحمه\s+الله|عليه\s+السلام|على\s+المنبر|وهو\s+يقول|صلى\s+الله\s+عليه\s+وسلم)(?=\s|$)/;
+  /\s+(?:رض[يى]\s+الله\s+عن(?:هما|هم|هن|ها|ه)|رحمه\s+الله|عليه\s+السلام|على\s+المنبر|وهو\s+يقول|صلى\s+الله\s+عليه\s+وسلم|زوج\s+النبي|أم\s+المؤمنين)(?=\s|$)/;
+
+/**
+ * Longest run of words a narrator name may occupy. The cap is a guard against a
+ * matn clause being read as a name; gold names reach eleven words
+ * («أبو الطاهر أحمد بن عمرو بن عبد الله بن عمرو بن سرح المصري»).
+ */
+const NAME_MAX_WORDS = 14;
 
 /** A slot that is really the Prophet ﷺ: the graph adds that edge itself. */
 function isProphetClause(words: readonly string[]): boolean {
   const [first, second] = words;
   if (first === 'النبي' || first === 'النبيّ') return true;
   if (first === 'رسول' && second === 'الله') return true;
+  if (first === 'نبي' && second === 'الله') return true;
   if (first === 'كان' && (second === 'النبي' || second === 'رسول')) return true;
   if (lookupTerm(first)?.kind === 'link' && (second === 'النبي' || second === 'رسول')) return true;
   return false;
@@ -161,7 +169,18 @@ function buildSegment(
       // The chain has reached the Prophet ﷺ — exactly what the boundary rule cut
       // at. He is the graph root, never a narrator row.
       reachesProphet = true;
-      prophet = { start: globalStart, end: globalEnd, term: currentTerm };
+      // The title itself («رسول الله», «النبي», «كان النبي») is the edge; the
+      // words that follow it are the report, so the slot ends with the title
+      // even when no honorific separates the two.
+      const titleWords = words[0] === 'كان' ? (words[1] === 'رسول' ? 3 : 2) : words[0] === 'النبي' ? 1 : 2;
+      const titleEnd = buffer[Math.min(buffer.length, titleWords) - 1];
+      // The *first* mention in a branch is the handover; a later «فقال رسول
+      // الله» belongs to the matn and must not move the chain's end.
+      prophet ??= {
+        start: globalStart,
+        end: offset + (titleEnd ? titleEnd.end : localEnd),
+        term: currentTerm,
+      };
       buffer = [];
       currentTerm = null;
       return;
@@ -169,7 +188,7 @@ function buildSegment(
 
     if (rawName.length > 0) {
       const flags: string[] = [];
-      if (words.length > 8) flags.push('name_too_long');
+      if (words.length > NAME_MAX_WORDS) flags.push('name_too_long');
       // A clause word anywhere in the slot (not just after the first word): the
       // M1 hard case puts the narrative verb first («… عن عبد العزيز، قال أنس،
       // إنه ليمنعني…») and the segmenter splits it into several slots.
@@ -250,8 +269,10 @@ function looksLikeName(part: string): boolean {
  * chains that differ only in that slot (PLAN §5.2).
  */
 export function splitCollectiveName(rawName: string): string[] {
+  // Two names is the common case, but «محمد بن عبيد الغبري وأبو كامل الجحدري
+  // وأحمد بن عبده» is real (Muslim 8.02): split on every و, not just one.
   const parts = rawName.split(/\s+و\s+/);
-  if (parts.length !== 2) return [rawName];
+  if (parts.length < 2) return [rawName];
   if (!parts.every((part) => looksLikeName(part))) return [rawName];
   return parts.map((part) => part.trim());
 }

@@ -121,14 +121,28 @@ const SYSTEM_PROMPT = `أنت محرر أسانيد حديثية دقيق. مه�
 11. لا تخمّن اسمًا غير مذكور ولا تدمج راويين. لو غامض ضع confidence أقل واذكره في notes.
 12. عدد عناصر results يجب أن يساوي عدد الأحاديث المدخلة، بنفس الترتيب ونفس ref_number.`;
 
-export function buildMessages(items: readonly LlmItem[]): Array<{ role: string; content: string }> {
-  return [
-    { role: 'system', content: SYSTEM_PROMPT },
+export interface PromptOverride {
+  /** Replaces the default system prompt (used by the offsets prompt, v3). */
+  systemPrompt?: string;
+  /** Extra user turn appended after the items (retry instructions). */
+  extraUserMessage?: string;
+}
+
+export function buildMessages(
+  items: readonly LlmItem[],
+  override: PromptOverride = {},
+): Array<{ role: string; content: string }> {
+  const messages: Array<{ role: string; content: string }> = [
+    { role: 'system', content: override.systemPrompt ?? SYSTEM_PROMPT },
     {
       role: 'user',
       content: JSON.stringify(items.map((item) => ({ ref_number: item.hadithId, text: item.arabicText }))),
     },
   ];
+  if (override.extraUserMessage) {
+    messages.push({ role: 'user', content: override.extraUserMessage });
+  }
+  return messages;
 }
 
 export interface CallResult {
@@ -157,6 +171,7 @@ export async function callLlm(
   config: LlmConfig,
   items: readonly LlmItem[],
   fetchImpl: typeof fetch = fetch,
+  override: PromptOverride = {},
 ): Promise<CallResult> {
   const started = Date.now();
   const response = await fetchImpl(`${config.baseUrl}/chat/completions`, {
@@ -168,7 +183,7 @@ export async function callLlm(
     },
     body: JSON.stringify({
       model: config.model,
-      messages: buildMessages(items),
+      messages: buildMessages(items, override),
       response_format: { type: 'json_object' },
       temperature: 0,
       // The extraction is a transcription task, not a puzzle: thinking tokens
@@ -288,11 +303,12 @@ export async function callWithRetry(
   items: readonly LlmItem[],
   fetchImpl: typeof fetch = fetch,
   attempts = 5,
+  override: PromptOverride = {},
 ): Promise<CallResult> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      return await callLlm(config, items, fetchImpl);
+      return await callLlm(config, items, fetchImpl, override);
     } catch (error) {
       lastError = error;
       const status = error instanceof LlmHttpError ? error.status : 0;
