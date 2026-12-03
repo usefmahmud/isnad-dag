@@ -24,7 +24,7 @@ import { originalSlice, stripDiacritics, stripWithMap, trimVerbatim } from './ar
 
 /** Text that trails a Companion's name and is not part of it. */
 const NAME_TAIL =
-  /\s+(?:رض[يى]\s+الله\s+عن(?:هما|هم|هن|ها|ه)|رحمه\s+الله|عليه\s+السلام|على\s+المنبر|وهو\s+يقول|صلى\s+الله\s+عليه\s+وسلم|زوج\s+النبي|أم\s+المؤمنين)(?=\s|$)/;
+  /\s+(?:رض[يى]\s+الله\s+عن(?:هما|هم|هن|ها|ه)|رحمه\s+الله|عليه\s+السلام|على\s+المنبر|وهو\s+يقول|صلى\s+الله\s+عليه\s+وسلم|زوج\s+النبي)(?=\s|$)/;
 
 /**
  * Longest run of words a narrator name may occupy. The cap is a guard against a
