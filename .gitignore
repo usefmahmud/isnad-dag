@@ -1,0 +1,8 @@
+node_modules/
+.pnpm-store/
+dist/
+.next/
+.env*
+data/raw/**
+data/out/**
+__pycache__/
