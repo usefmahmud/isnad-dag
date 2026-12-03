@@ -69,6 +69,17 @@ export const GoldRecordSchema = z.object({
   /** ISO date (YYYY-MM-DD); the reviewer names a person, not a tool. */
   reviewedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   notes: z.string().default(''),
+  /**
+   * True when the annotator had to make a structural judgement the source text
+   * does not settle on its own (fragmentary editorial isnad, a branch that ends
+   * at a different narrator, a collective head reconstructed around «كلهم»).
+   * The row stays in the set — eval skips nothing — but the number it produces
+   * must be read next to this flag until a hadith specialist signs it off
+   * (decisions Q3).
+   */
+  needsReview: z.boolean().default(false),
+  /** Why the row is flagged; empty when `needsReview` is false. */
+  reviewReasons: z.array(z.string()).default([]),
 });
 
 export type GoldRecord = z.infer<typeof GoldRecordSchema>;

@@ -75,7 +75,7 @@ GOLD = [
         anchor='ثلاث من كن فيه',
         chains=[[('محمد بن المثنى', 'حدثنا'), ('عبد الوهاب الثقفي', 'حدثنا'), ('أيوب', 'حدثنا'),
                  ('أبي قلابة', 'عن'), ('أنس', 'عن')]],
-        notes='',
+        notes='three traits of faith; أيوب here is أيوب السختياني',
     ),
     dict(
         book='bukhari', label='24', strata=['simple', 'similar-names'],
@@ -100,7 +100,7 @@ GOLD = [
         anchor='الحلال بين والحرام بين',
         chains=[[('أبو نعيم', 'حدثنا'), ('زكرياء', 'حدثنا'), ('عامر', 'عن'),
                  ('النعمان بن بشير', 'سمعت')]],
-        notes='',
+        notes='the halal/haram parable; النعمان hears it from the Prophet directly',
     ),
     dict(
         book='bukhari', label='58', strata=['simple'],
@@ -114,14 +114,14 @@ GOLD = [
         anchor='ان من الشجر شجرة',
         chains=[[('قتيبة', 'حدثنا'), ('إسماعيل بن جعفر', 'حدثنا'), ('عبد الله بن دينار', 'عن'),
                  ('ابن عمر', 'عن')]],
-        notes='',
+        notes='the tree parable; the Companions answer and ابن عمر is told the tree',
     ),
     dict(
         book='bukhari', label='65', strata=['simple'],
         anchor='أو أراد أن يكتب',
         chains=[[('محمد بن مقاتل أبو الحسن', 'أخبرنا'), ('عبد الله', 'أخبرنا'),
                  ('شعبة', 'عن'), ('قتادة', 'عن'), ('أنس بن مالك', 'عن')]],
-        notes='',
+        notes='الحديبية; the matn resumes mid-sentence at «أو أراد أن يكتب»',
     ),
     dict(
         book='bukhari', label='71', strata=['simple', 'similar-names'],
@@ -135,7 +135,7 @@ GOLD = [
         anchor='ليس منا من لطم',
         chains=[[('أبو نعيم', 'حدثنا'), ('سفيان', 'حدثنا'), ('زبيد اليامي', 'حدثنا'),
                  ('إبراهيم', 'عن'), ('مسروق', 'عن'), ('عبد الله', 'عن')]],
-        notes='',
+        notes='six links ending at عبد الله بن مسعود',
     ),
 
     # ————— Bukhari: tahwil —————
@@ -170,6 +170,7 @@ GOLD = [
              ('سليمان بن يسار', 'عن')],
         ],
         notes='branches end at different narrators; the second matn carries the question',
+        review=['branches end at different narrators (عائشة / سليمان بن يسار), so each branch has its own matn'],
     ),
     dict(
         book='bukhari', label='291', strata=['tahwil'],
@@ -196,6 +197,7 @@ GOLD = [
         anchor='دعا النبي',
         chains=[[('أبو موسى', 'قال')]],
         notes='single Companion, no shaykh',
+        review=['one-link hanging chain: the boundary sits right after «وقال أبو موسى»'],
     ),
     dict(
         book='bukhari', label='160', strata=['muallaq'],
@@ -203,6 +205,7 @@ GOLD = [
         chains=[[('إبراهيم', 'عن'), ('صالح بن كيسان', 'قال'), ('ابن شهاب', 'قال'),
                  ('عروة', 'قال')]],
         notes='fragmentary editorial isnad; kept as printed, marked for review',
+        review=['fragmentary editorial isnad: the printed order is not a transmission order'],
     ),
 
     # ————— Bukhari: mursal —————
@@ -246,7 +249,7 @@ GOLD = [
             [('يحيى بن يحيى', 'حدثنا'), ('عباد بن عباد', 'أخبرنا'), ('أبي جمرة', 'عن'),
              ('ابن عباس', 'عن')],
         ],
-        notes='',
+        notes='two branches meet at أبي جمرة; the second carries «واللفظ له»',
     ),
     dict(
         book='muslim', label='19.02', strata=['tahwil'],
@@ -268,10 +271,10 @@ GOLD = [
             [('محمد بن رمح بن المهاجر', 'حدثنا'), ('الليث', 'أخبرنا'), ('يزيد بن أبي حبيب', 'عن'),
              ('أبي الخير', 'عن'), ('عبد الله بن عمرو', 'عن')],
         ],
-        notes='',
+        notes='same matn as bukhari 12; the same shaykh is printed ليث and الليث',
     ),
     dict(
-        book='muslim', label='41', strata=['tahwil'],
+        book='muslim', label='41', strata=['collective', 'similar-names'],
         anchor='المسلم من سلم المسلمون',
         chains=[
             [('حسن الحلواني', 'حدثنا'), ('أبو عاصم', 'عن'), ('ابن جريج', 'عن'),
@@ -295,6 +298,7 @@ GOLD = [
         anchor='كان يصلي العصر',
         chains=[[('عروة', 'قال'), ('عائشة', 'حدثتني')]],
         notes='starts with عروة, no shaykh',
+        review=['عائشة sits inside the isnad behind «ولقد حدثتني», inside what reads like a matn clause'],
     ),
 
     # ————— Muslim: mursal —————
@@ -307,7 +311,8 @@ GOLD = [
             [('محمد بن عبد الله بن نمير', 'حدثنا'), ('عبد الله بن إدريس', 'حدثنا'),
              ('الشيباني', 'عن'), ('الشعبي', 'عن')],
         ],
-        notes='الشعبي from the Prophet; the matn names ابن عباس as his source',
+        notes='الشعبي from the Prophet; the matn names ابن عباس as his source. The print has a stray comma inside «عبد الله بن، إدريس»',
+        review=['mursal + collective; the printed «عبد الله بن، إدريس» carries a comma inside the name'],
     ),
     dict(
         book='muslim', label='1083', strata=['mursal', 'similar-names'],
@@ -370,14 +375,14 @@ GOLD = [
         anchor='أن أعرابيا عرض لرسول الله',
         chains=[[('محمد بن عبد الله بن نمير', 'حدثنا'), ('أبي', 'حدثنا'),
                  ('عمرو بن عثمان', 'حدثنا'), ('موسى بن طلحة', 'حدثنا'), ('أبو أيوب', 'حدثني')]],
-        notes='',
+        notes='«أبي» is the father of محمد بن عبد الله بن نمير; the Companion is أبو أيوب',
     ),
     dict(
         book='muslim', label='14.02', strata=['simple'],
         anchor='أن أعرابيا جاء إلى رسول الله',
         chains=[[('أبو بكر بن إسحاق', 'حدثني'), ('عفان', 'حدثنا'), ('وهيب', 'حدثنا'),
                  ('يحيى بن سعيد', 'حدثنا'), ('أبي زرعة', 'عن'), ('أبي هريرة', 'عن')]],
-        notes='',
+        notes='same desert-Arab story as 14.01 through a different head',
     ),
     dict(
         book='muslim', label='20', strata=['simple', 'similar-names'],
@@ -385,7 +390,7 @@ GOLD = [
         chains=[[('قتيبة بن سعيد', 'حدثنا'), ('ليث بن سعد', 'حدثنا'), ('عقيل', 'عن'),
                  ('الزهري', 'قال'), ('عبيد الله بن عبد الله بن عتبة بن مسعود', 'أخبرني'),
                  ('أبي هريرة', 'عن')]],
-        notes='',
+        notes='الزهري switches to قال, then عبيد الله introduces himself with أخبرني',
     ),
     dict(
         book='muslim', label='22', strata=['simple', 'similar-names'],
@@ -409,14 +414,14 @@ GOLD = [
         anchor='كنا قعودا حول رسول الله',
         chains=[[('زهير بن حرب', 'حدثني'), ('عمر بن يونس الحنفي', 'حدثنا'),
                  ('عكرمة بن عمار', 'حدثنا'), ('أبو كثير', 'حدثني'), ('أبو هريرة', 'حدثني')]],
-        notes='',
+        notes='«كنا قعودا» matn; عكرمة بن عمار from أبي كثير',
     ),
     dict(
         book='muslim', label='32', strata=['simple'],
         anchor='ومعاذ بن جبل رديفه',
         chains=[[('إسحاق بن منصور', 'حدثنا'), ('معاذ بن هشام', 'أخبرنا'),
                  ('أبي', 'حدثني'), ('قتادة', 'عن'), ('أنس بن مالك', 'حدثنا')]],
-        notes='',
+        notes='«أبي» is هشام بن أبي عبد الله; قتادة from أنس',
     ),
     dict(
         book='muslim', label='34', strata=['simple'],
@@ -427,17 +432,22 @@ GOLD = [
         notes='«عبد العزيز وهو ابن محمد الدراوردي»',
     ),
     dict(
-        book='muslim', label='38', strata=['simple', 'collective'],
+        book='muslim', label='38', strata=['tahwil', 'collective'],
         anchor='قل لي في الإسلام قولا',
         chains=[
             [('أبو بكر بن أبي شيبة', 'حدثنا'), ('ابن نمير', 'حدثنا'), ('هشام بن عروة', 'عن'),
              ('أبيه', 'عن'), ('سفيان بن عبد الله الثقفي', 'عن')],
+            [('أبو كريب', 'حدثنا'), ('ابن نمير', 'حدثنا'), ('هشام بن عروة', 'عن'),
+             ('أبيه', 'عن'), ('سفيان بن عبد الله الثقفي', 'عن')],
             [('قتيبة بن سعيد', 'حدثنا'), ('جرير', 'عن'), ('هشام بن عروة', 'عن'),
+             ('أبيه', 'عن'), ('سفيان بن عبد الله الثقفي', 'عن')],
+            [('إسحاق بن إبراهيم', 'حدثنا'), ('جرير', 'عن'), ('هشام بن عروة', 'عن'),
              ('أبيه', 'عن'), ('سفيان بن عبد الله الثقفي', 'عن')],
             [('أبو كريب', 'حدثنا'), ('أبو أسامة', 'حدثنا'), ('هشام بن عروة', 'عن'),
              ('أبيه', 'عن'), ('سفيان بن عبد الله الثقفي', 'عن')],
         ],
-        notes='three shaykhs, shared tail from هشام',
+        notes='three «ح» branches; two of them name two shaykhs («قالا حدثنا ابن نمير», «جميعا عن جرير»), so five chains, then «كلهم عن هشام»',
+        review=['collective head reconstructed around «كلهم عن هشام»: five chains from three printed branches'],
     ),
     dict(
         book='muslim', label='40', strata=['simple'],
@@ -445,6 +455,6 @@ GOLD = [
         chains=[[('أبو الطاهر أحمد بن عمرو بن عبد الله بن عمرو بن سرح المصري', 'حدثنا'),
                  ('ابن وهب', 'أخبرنا'), ('عمرو بن الحارث', 'عن'), ('يزيد بن أبي حبيب', 'عن'),
                  ('أبي الخير', 'عن'), ('عبد الله بن عمرو بن العاص', 'سمع')]],
-        notes='',
+        notes='long Egyptian isnad; عبد الله بن عمرو hears the answer himself',
     ),
 ]
