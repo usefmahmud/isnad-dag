@@ -2,9 +2,8 @@
 
 import { type MatnSummary } from '@isnad/shared';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
-
-import { matchesQuery } from '../lib/arabic-search';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 
 type Book = 'all' | 'bukhari' | 'muslim';
 type SortKey = 'cluster' | 'paths_desc' | 'paths_asc' | 'title' | 'number';
@@ -23,73 +22,84 @@ const SORT_LABELS: Record<SortKey, string> = {
   number: 'رقم الحديث',
 };
 
-function firstNumber(matn: MatnSummary): number {
-  const parsed = Number.parseInt(matn.hadithNumbers[0] ?? '', 10);
-  return Number.isNaN(parsed) ? Number.MAX_SAFE_INTEGER : parsed;
+const PAGE_SIZE = 40;
+const STORAGE_KEY = 'isnad:browse';
+
+interface Props {
+  items: MatnSummary[];
+  total: number;
+  query: { q: string; book: Book; sort: SortKey; page: number };
+  corpusSize: number;
 }
 
-export function MatnBrowser({ matns }: { matns: MatnSummary[] }) {
-  const [query, setQuery] = useState('');
-  const [book, setBook] = useState<Book>('all');
-  const [sort, setSort] = useState<SortKey>('cluster');
-  const [limit, setLimit] = useState(40);
-  const [restored, setRestored] = useState(false);
+export function MatnBrowser({ items, total, query, corpusSize }: Props) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [term, setTerm] = useState(query.q);
+  const firstRender = useRef(true);
 
-  // a new query, filter or sort starts the window over
-  useEffect(() => setLimit(40), [query, book, sort]);
+  // keep the input in sync when the URL changes from outside (back/forward, restored state)
+  useEffect(() => setTerm(query.q), [query.q]);
 
-  // restore the last browse state (search, book, sort) after a round-trip to a matn page
+  const push = (next: Partial<{ q: string; book: Book; sort: SortKey; page: number }>) => {
+    const params = new URLSearchParams(searchParams?.toString() ?? '');
+    const merged = { q: query.q, book: query.book, sort: query.sort, page: 1, ...next };
+    if (merged.q) params.set('q', merged.q);
+    else params.delete('q');
+    if (merged.book !== 'all') params.set('book', merged.book);
+    else params.delete('book');
+    if (merged.sort !== 'cluster') params.set('sort', merged.sort);
+    else params.delete('sort');
+    if (merged.page > 1) params.set('page', String(merged.page));
+    else params.delete('page');
+    router.replace(params.toString() ? `/?${params.toString()}` : '/', { scroll: false });
+  };
+
+  // debounce typing so the server is not hit on every keystroke
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    if (term === query.q) return;
+    const timer = window.setTimeout(() => push({ q: term }), 320);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [term]);
+
+  // remember the last browse state so a round-trip to a matn page restores it
   useEffect(() => {
     try {
-      const saved = JSON.parse(window.localStorage.getItem('isnad:browse') ?? '{}') as {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ q: query.q, book: query.book, sort: query.sort }),
+      );
+    } catch {
+      /* private mode / disabled storage — the URL still carries the state */
+    }
+  }, [query.q, query.book, query.sort]);
+
+  // first visit: bring back what the reader left behind
+  useEffect(() => {
+    if (query.q || query.book !== 'all' || query.sort !== 'cluster') return;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}') as {
         q?: string;
         book?: Book;
         sort?: SortKey;
       };
-      if (saved.sort && saved.sort in SORT_LABELS) setSort(saved.sort);
-      if (saved.book && saved.book in BOOK_LABELS) setBook(saved.book);
-      if (typeof saved.q === 'string') setQuery(saved.q);
+      const params = new URLSearchParams();
+      if (saved.q) params.set('q', saved.q);
+      if (saved.book && saved.book !== 'all') params.set('book', saved.book);
+      if (saved.sort && saved.sort !== 'cluster') params.set('sort', saved.sort);
+      if (params.toString()) router.replace(`/?${params.toString()}`, { scroll: false });
     } catch {
-      /* private mode / disabled storage — the defaults are fine */
+      /* ignore */
     }
-    setRestored(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!restored) return;
-    try {
-      window.localStorage.setItem('isnad:browse', JSON.stringify({ q: query, book, sort }));
-    } catch {
-      /* ignore quota/private-mode failures */
-    }
-  }, [query, book, sort, restored]);
-
-  const visible = useMemo(() => {
-    const filtered = matns.filter((matn) => {
-      if (book !== 'all' && matn.book !== book) return false;
-      const haystack = [matn.title, matn.preview, matn.hadithNumbers.join(' ')].join(' \n ');
-      return matchesQuery(haystack, query);
-    });
-
-    const sorted = [...filtered];
-    switch (sort) {
-      case 'paths_desc':
-        sorted.sort((a, b) => b.pathsCount - a.pathsCount || a.clusterId - b.clusterId);
-        break;
-      case 'paths_asc':
-        sorted.sort((a, b) => a.pathsCount - b.pathsCount || a.clusterId - b.clusterId);
-        break;
-      case 'title':
-        sorted.sort((a, b) => a.title.localeCompare(b.title, 'ar'));
-        break;
-      case 'number':
-        sorted.sort((a, b) => firstNumber(a) - firstNumber(b) || a.clusterId - b.clusterId);
-        break;
-      default:
-        sorted.sort((a, b) => a.clusterId - b.clusterId);
-    }
-    return sorted;
-  }, [matns, book, query, sort]);
+  const shown = items.length;
 
   return (
     <section className="space-y-5">
@@ -99,8 +109,8 @@ export function MatnBrowser({ matns }: { matns: MatnSummary[] }) {
             <span className="sr-only">ابحث في المتون</span>
             <input
               type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              value={term}
+              onChange={(event) => setTerm(event.target.value)}
               placeholder="ابحث في عنوان المتن أو نصه أو رقم الحديث…"
               className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition focus:border-amber-600/60"
             />
@@ -108,8 +118,8 @@ export function MatnBrowser({ matns }: { matns: MatnSummary[] }) {
           <label className="flex items-center gap-2 text-sm text-muted">
             <span>الترتيب</span>
             <select
-              value={sort}
-              onChange={(event) => setSort(event.target.value as SortKey)}
+              value={query.sort}
+              onChange={(event) => push({ sort: event.target.value as SortKey })}
               className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
             >
               {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
@@ -126,10 +136,10 @@ export function MatnBrowser({ matns }: { matns: MatnSummary[] }) {
             <button
               key={key}
               type="button"
-              onClick={() => setBook(key)}
-              aria-pressed={book === key}
+              onClick={() => push({ book: key })}
+              aria-pressed={query.book === key}
               className={
-                book === key
+                query.book === key
                   ? 'rounded-full border border-amber-600/60 bg-amber-600/10 px-3 py-1 text-xs font-medium'
                   : 'rounded-full border border-border px-3 py-1 text-xs text-muted transition hover:border-amber-600/40'
               }
@@ -138,18 +148,19 @@ export function MatnBrowser({ matns }: { matns: MatnSummary[] }) {
             </button>
           ))}
           <span className="ms-auto text-xs text-muted">
-            {visible.length} من {matns.length} متنًا
+            {shown} من {total} متنًا
+            {total !== corpusSize ? ` (الفهرس ${corpusSize.toLocaleString('ar-EG')})` : ''}
           </span>
         </div>
       </div>
 
-      {visible.length === 0 ? (
+      {total === 0 ? (
         <p className="rounded-2xl border border-dashed border-border bg-surface p-6 text-sm text-muted">
           لا نتائج مطابقة. جرّب كلمة أقصر أو امسح الفلاتر.
         </p>
       ) : (
         <ul className="space-y-3">
-          {visible.slice(0, limit).map((matn) => (
+          {items.map((matn) => (
             <li
               key={matn.clusterId}
               className="rounded-2xl border border-border bg-surface p-5 transition hover:border-amber-600/50"
@@ -172,14 +183,14 @@ export function MatnBrowser({ matns }: { matns: MatnSummary[] }) {
         </ul>
       )}
 
-      {visible.length > limit ? (
+      {total > shown ? (
         <div className="flex justify-center">
           <button
             type="button"
-            onClick={() => setLimit((current) => current + 40)}
+            onClick={() => push({ page: Math.floor(shown / PAGE_SIZE) + 1 })}
             className="rounded-full border border-border px-4 py-2 text-sm text-muted transition hover:border-amber-600/50"
           >
-            عرض 40 متنًا إضافيًا (متاح {visible.length - limit})
+            عرض {PAGE_SIZE} متنًا إضافيًا (متاح {(total - shown).toLocaleString('ar-EG')})
           </button>
         </div>
       ) : null}
