@@ -2,7 +2,19 @@ node_modules/
 .pnpm-store/
 dist/
 .next/
+apps/web/out/
+coverage/
+*.tsbuildinfo
+.turbo/
+
 .env*
+!.env.example
+
+# pipeline inputs/outputs are reproducible artifacts, not sources
 data/raw/**
+!data/raw/.gitkeep
 data/out/**
+!data/out/.gitkeep
+
 __pycache__/
+.DS_Store
