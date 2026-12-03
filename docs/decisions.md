@@ -412,6 +412,35 @@ never contaminate a decision the rules already settled. It also means the linker
 still runs, end to end, with the LLM disabled — which is the only way tier 2's
 contribution can ever be measured.
 
+## Taken in M4
+
+### D23 — M4 labels are computed from one statistic; no embeddings
+
+`docs/definitions.md` DEF-04 writes the `variant` class with an embedding cosine
+(`>= τ`, model `bge-m3`, stage M4-02). D13 (owner direction, same day) makes M4
+rules and thresholds only, and the M4 gate asserts `llm_calls = 0` for every M4
+stage — so no embedding model runs in this milestone, and the three labels are
+computed from the same shingle statistic the candidate filter uses:
+
+| label | test |
+|---|---|
+| `identical` | every member shares one `normalizeMatnKey` |
+| `near` | not identical, min shingle Jaccard `>= 0.90`, normalised char edit `<= 0.15` |
+| `variant` | min shingle Jaccard in `[0.75, 0.90)` |
+
+*Consequence, measured:* a matn that loses a ten-word clause of twenty-four words
+scores Jaccard 0.59 and stays a **separate** cluster. Without a semantic signal,
+«variant» therefore means *the same wording with local differences*, not *the
+same event told differently*. That is narrower than DEF-04's table, and it is the
+honest reading of D13: the alternative is a model in an M4 stage, which the gate
+forbids.
+
+*What would change it:* an explicit owner decision admitting embeddings (a
+non-LLM model, but a model) with a named model version and a fitted `τ`; the
+stage would then add `variant` pairs above the wording band and the schema needs a
+`τ` field. Until then M4-02 is not run and `docs/m4-clustering.md` states the
+limit wherever it quotes the counts.
+
 ## Open — owner input required
 
 ### Q5 — One convention for the «أن رجلاً سأل…» frame

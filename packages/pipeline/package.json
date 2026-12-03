@@ -22,7 +22,9 @@
     "split-corpus": "tsx src/split-isnad.ts --corpus",
     "all": "tsx src/build-all.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "cluster:matns": "tsx src/cluster-matns.ts",
+    "eval:clusters": "tsx src/eval-clusters.ts"
   },
   "dependencies": {
     "@isnad/shared": "workspace:*",
