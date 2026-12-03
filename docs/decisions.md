@@ -83,25 +83,48 @@ cannot justify. The LLM pass arrives in M2, on top of this baseline.
 
 ## Taken in M2
 
-### D13 — The isnad ends at the last narrator, not at the last marker the splitter finds
-`data/gold/gold-50.jsonl` fixes the boundary convention:
+### D13 — The boundary is the end of the chain (final convention)
+`data/gold/gold-50.jsonl` fixes the convention, and `split-isnad` (v9,
+`SPLITTER_VERSION = 9`) now implements exactly it:
 
-- the isnad ends after the last narrator slot, trailing honorific included;
-- when the text hands over to the Prophet ﷺ, the handover clause itself
-  («قال رسول الله ﷺ» / «أن النبي ﷺ») belongs to the isnad and the matn starts
-  with what he said;
-- a story matn that begins after the Companion («أن الحارث بن هشام سأل…»)
-  starts immediately after the Companion's honorific.
+- the isnad ends after the last **narrator slot**, trailing honorific included;
+- when a transmission term hands the report to the Prophet ﷺ
+  («عن النبي ﷺ», «قال رسول الله ﷺ», «سمعت رسول الله ﷺ يقول», «كان النبي ﷺ»,
+  «أن رسول الله»), that handover clause is **isnad** and the matn starts with
+  what he said or did — the honorific, a bare `قال/يقول`, the colon and the
+  opening quote stay on the isnad side;
+- a story matn that begins after the Companion («أن الحارث بن هشام سأل رسول
+  الله ﷺ…», «أن رجلا سأل النبي ﷺ…») starts **immediately after the Companion**:
+  a bare «أن» + name is the matn's own sentence, not a link, unless the name is
+  followed by a transmission term («أن جابر بن عبد الله الأنصاري، قال»);
+- a Prophet mention **inside** the matn never moves the cut («فقال رسول الله ﷺ
+  “دعه”», or a second sanad printed in the matn, «وقال عبد الأعلى عن داود…»);
+- the chain resumes only across a tahwil marker «ح»; each branch may reach the
+  Prophet and the boundary is the end of the last branch;
+- the print's editorial apparatus is not a narrator: a tafsir note («في قوله
+  تعالى {…}»), an abridgement («بهذا الإسناد مثله», «مثل حديث…»), an aside
+  marked with a dash («قال ـ وهو يحدث…»), and the appositions «زوج النبي ﷺ» /
+  «أم المؤمنين» are all handled explicitly.
 
-`rawName` is the name only: a trailing `رضي الله عنه` / `صلى الله عليه وسلم` or a
-parenthetical (`وهو ابن القعقاع`, `على المنبر`) stays in the isnad text. Tahwil
-branches materialise the shared tail so each chain stands alone, and a
+`rawName` stays the name only: a trailing `رضي الله عنه` / `صلى الله عليه وسلم`
+or a parenthetical (`وهو ابن القعقاع`, `على المنبر`) stays in the isnad text.
+Tahwil branches materialise the shared tail so each chain stands alone, and a
 collective isnad (`عن الحسن ومحمد`) becomes one chain per named narrator.
 
-*Why this is a decision and not a detail:* the M1 splitter cuts at the earliest
-Prophet-speech marker. On the gold set that convention is wrong for every story
-matn and for every record where the Prophet is mentioned again inside the matn.
-The measured gap is in D14.
+**Measured on gold-50 with this rule** (`eval:split`, commit that lands v9):
+boundary **exact 0.92 (46/50)**, ±1 word 0.92, word P **1.000**, word R 0.981,
+word F1 **0.990**, mean offset **0.56** words — against 0.40 for the M1 marker
+splitter (D14) and 0.58 for the intermediate rewrite.
+
+The four residual rows are **not** boundary-rule failures; each one is a gold or
+print artefact and is written down here instead of being tuned away:
+
+| row | gold says | why the rules cannot agree |
+|---|---|---|
+| `bukhari:65` | cut inside «كتب النبي ﷺ كتابا ـ أو أراد أن يكتب» | the gold keeps the first half of a printed *variant reading* in the isnad; no chain rule can infer where the editor split the variants |
+| `bukhari:160` | chain continues «… ولكن عروة يحدث عن حمران» | the print interrupts the chain with an editorial «ولكن»; the segmenter reads the interruption as part of the previous name |
+| `muslim:38` | «قال قلت يا رسول الله» stays in the isnad | the gold keeps the Companion's own opening words on the isnad side; that is a different convention from bukhari:12 |
+| `muslim:39` | «أن رجلا سأل رسول الله ﷺ» stays in the isnad | the *same* text is cut after the Companion in `bukhari:12`; the gold contradicts itself on this exact phrase |
 
 ### D14 — Rules alone do not clear the M2 gate; the LLM queue is the designed remedy
 Measured on the committed rules pipeline (commit `9ecbca3`) against gold-50:
@@ -115,7 +138,8 @@ Measured on the committed rules pipeline (commit `9ecbca3`) against gold-50:
 Both are below the plan thresholds (0.97 / 0.95), so M2 does **not** close on
 rules output. A splitter rewrite that was in flight in the shared working tree
 moved boundary accuracy to ~0.58 while failing the same three structural
-causes, so this is not a tuning gap:
+causes (the chain-end rewrite in D13 brings it to 0.92), so this is not a
+tuning gap:
 
 1. the boundary is chosen by marker instead of by the end of the chain, so a
    Prophet mention inside the matn pulls the cut into the matn;
@@ -126,31 +150,7 @@ Fixed before any LLM pass is scaled: feeding 7,589 records to a model to paper
 over a boundary model we know is wrong would burn money and hide the defect.
 The LLM queue exists for the residual tail, not as the first line of defence.
 
-## Taken in M2
-
-### D13 — Two stored numbers, and Muslim's `arabicnumber` is a *string*
-`ara-bukhari` carries `arabicnumber` as a number (Fath al-Bari / Zuhair Nasir,
-with repeat labels such as `402.2`). `ara-muslim` carries `arabicnumber` as a
-**string** (`"8.01"`, `"222.02"`): the decimal suffix *is* the repeat marker of
-the Abd al-Baqi sequence, and `hadithnumber` is the Dar al-Salam sequential
-number (1..7563). `ingest` therefore stores `refLabel` (the label as printed,
-suffix preserved), `refNumber` (integer part, ordering only) and `sourceNumber`
-(the dataset's own `hadithnumber`). Earlier notes that said the Muslim Arabic
-edition has no `arabicnumber` were wrong; `data-sources.md` is corrected.
-
-### D14 — Split boundary: Prophet marker first, last narrator as a rule
-`split-isnad` takes the earliest matn-start marker *after the last tahwil
-marker*. When a report never names the Prophet ﷺ («… عن أبي موسى رضي الله عنه
-قال قالوا يا رسول الله…»), the boundary is the end of the last plausible
-narrator slot, found with the same segmenter `extract-chain` uses. A slot is
-"plausible" only if it has no flags, ≤ 8 words, no clause word, does not start
-with a matn opener (`يا`, `قالوا`, `كنا`, …) and contains no «رسول/النبي». The
-isnad is then trimmed at the first non-name slot, so a matn clause is never left
-inside it. `SplitResult.boundary` records which rule fired.
-
-*Consequence:* ref 108 no longer needs a manual override — the trimmer stops at
-«إنه ليمنعني…» — but the curated override stays and remains authoritative
-(D12). The M1 test that asserted the old flag now asserts the boundary.
+## Taken in M2 (boundary measurement and numbering)
 
 ### D15 — The boundary is rules-only; the LLM loses to it on gold-50
 Supersedes the boundary half of D14 (the marker-first part). The splitter now
@@ -165,7 +165,7 @@ gold-50 (`records: 50`):
 
 | boundary source | exact | ±1 word | word P | word R | mean offset |
 |---|---:|---:|---:|---:|---:|
-| rules v9 (chain-end walk, `eval:split`) | **0.90** (45/50) | **0.90** | **0.9986** | 0.9805 | **0.60** |
+| rules v9 (chain-end walk, `eval:split`) | **0.92** (46/50) | **0.92** | **1.000** | 0.9805 | **0.56** |
 | rules v8 artifact (`data/out/split.jsonl`, pre-rewrite) | 0.66 | 0.70 | 0.9451 | 0.9372 | 3.36 |
 | LLM v2 text-in/text-out (`llm-splits-gold.jsonl`) | 0.74 | 0.76 | 0.9256 | 0.9888 | 2.60 |
 | LLM solo prompt (`llm-splits-gold-solo.jsonl`) | 0.70 | 0.72 | 0.9448 | 0.9791 | 2.24 |
@@ -181,9 +181,36 @@ v3 cuts **early** (precision 0.94, recall 0.82: isnad tail left in the matn).
 A boundary is a structural rule the code can state exactly; handing it to the
 model trades a 0.90 for a 0.58–0.74 and buys nothing the rules lack.
 
-*Gate consequence:* 0.90 still sits under the 0.97 acceptance gate, so M2 does
-not close on rules. The residual is 5 records (45/50 exact, all ≥2 words off),
-and they go to human review — not to an LLM boundary.
+*Gate consequence:* 0.92 still sits under the 0.97 acceptance gate, so M2 does
+not close on rules. The residual is 4 records (46/50 exact), and D13 lists why
+each one is a gold or print artefact rather than a rule gap — they go to human
+review, not to an LLM boundary.
+
+### D16 — Two stored numbers, and Muslim's `arabicnumber` is a *string*
+`ara-bukhari` carries `arabicnumber` as a number (Fath al-Bari / Zuhair Nasir,
+with repeat labels such as `402.2`). `ara-muslim` carries `arabicnumber` as a
+**string** (`"8.01"`, `"222.02"`): the decimal suffix *is* the repeat marker of
+the Abd al-Baqi sequence, and `hadithnumber` is the Dar al-Salam sequential
+number (1..7563). `ingest` therefore stores `refLabel` (the label as printed,
+suffix preserved), `refNumber` (integer part, ordering only) and `sourceNumber`
+(the dataset's own `hadithnumber`). Earlier notes that said the Muslim Arabic
+edition has no `arabicnumber` were wrong; `data-sources.md` is corrected.
+
+### D17 — Superseded: split boundary, Prophet marker first
+*Superseded by D13 (convention) and D15 (measurement). Kept because the M1 tests
+and the v8 stage manifests still refer to it.*
+`split-isnad` takes the earliest matn-start marker *after the last tahwil
+marker*. When a report never names the Prophet ﷺ («… عن أبي موسى رضي الله عنه
+قال قالوا يا رسول الله…»), the boundary is the end of the last plausible
+narrator slot, found with the same segmenter `extract-chain` uses. A slot is
+"plausible" only if it has no flags, ≤ 8 words, no clause word, does not start
+with a matn opener (`يا`, `قالوا`, `كنا`, …) and contains no «رسول/النبي». The
+isnad is then trimmed at the first non-name slot, so a matn clause is never left
+inside it. `SplitResult.boundary` records which rule fired.
+
+*Consequence:* ref 108 no longer needs a manual override — the trimmer stops at
+«إنه ليمنعني…» — but the curated override stays and remains authoritative
+(D12). The M1 test that asserted the old flag now asserts the boundary.
 
 ## Open — owner input required
 

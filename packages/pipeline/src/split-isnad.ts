@@ -285,11 +285,13 @@ function chainEndBoundary(view: string): ChainEnd | null {
 function hasAsideDash(
   stripped: { map: number[] },
   original: string,
-  fromViewIndex: number,
-  toViewIndex: number,
+  afterTermViewIndex: number,
+  window = 4,
 ): boolean {
-  const start = stripped.map[fromViewIndex] ?? original.length;
-  const end = stripped.map[toViewIndex] ?? original.length;
+  // The dash is stripped from the view, so the only place it survives is the
+  // original string between the last letter of the term and the next word.
+  const start = (stripped.map[afterTermViewIndex - 1] ?? 0) + 1;
+  const end = stripped.map[afterTermViewIndex + window] ?? original.length;
   return /[\u0640\u2014\u2013]/.test(original.slice(start, end));
 }
 
@@ -314,7 +316,7 @@ function extendAttributiveTail(
     if (connective && connective.index === 0) {
       const termStart = at + leading;
       const termEnd = termStart + connective[0].length;
-      if (hasAsideDash(stripped, original, termEnd - 1, termEnd)) break;
+      if (hasAsideDash(stripped, original, termEnd)) break;
       at = termEnd;
       continue;
     }

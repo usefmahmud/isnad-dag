@@ -108,4 +108,109 @@ describe('splitHadith', () => {
     expect(result.reasons).toContain('short_matn');
     expect(result.needsReview).toBe(true);
   });
+
+  // —— D13 boundary convention: the isnad ends at the chain, not at a marker ——
+  // Every string below is a verbatim Bukhari/Muslim record from gold-50, so the
+  // tests measure the convention and not a regex written to fit itself.
+
+  it('stops at the Companion when the «أن» clause is the story, not a link', () => {
+    // bukhari:2 — «أن الحارث بن هشام سأل رسول الله» is the report's own story.
+    const arabicText =
+      'حَدَّثَنَا عَبْدُ اللَّهِ بْنُ يُوسُفَ، قَالَ أَخْبَرَنَا مَالِكٌ، عَنْ هِشَامِ بْنِ عُرْوَةَ، عَنْ أَبِيهِ، عَنْ عَائِشَةَ أُمِّ الْمُؤْمِنِينَ ـ رضى الله عنها ـ أَنَّ الْحَارِثَ بْنَ هِشَامٍ ـ رضى الله عنه ـ سَأَلَ رَسُولَ اللَّهِ صلى الله عليه وسلم فَقَالَ يَا رَسُولَ اللَّهِ كَيْفَ يَأْتِيكَ الْوَحْىُ';
+
+    const result = splitHadith({ ...base, arabicText });
+
+    expect(result.matnText.startsWith('أَنَّ الْحَارِثَ بْنَ هِشَامٍ')).toBe(true);
+    expect(result.isnadText.endsWith('رضى الله عنها ـ')).toBe(true);
+  });
+
+  it('continues the chain through a bare «أن» that a speech verb carries', () => {
+    // bukhari:4 — «أن جابر بن عبد الله الأنصاري، قال» is still the chain.
+    const arabicText =
+      'قَالَ ابْنُ شِهَابٍ وَأَخْبَرَنِي أَبُو سَلَمَةَ بْنُ عَبْدِ الرَّحْمَنِ، أَنَّ جَابِرَ بْنَ عَبْدِ اللَّهِ الأَنْصَارِيَّ، قَالَ ـ وَهُوَ يُحَدِّثُ عَنْ فَتْرَةِ الْوَحْىِ، فَقَالَ ـ فِي حَدِيثِهِ " بَيْنَا أَنَا أَمْشِي، إِذْ سَمِعْتُ صَوْتًا';
+
+    const result = splitHadith({ ...base, arabicText });
+
+    // The print parenthesises the aside with a dash, so «قال» opens the matn.
+    expect(result.matnText.startsWith('قَالَ ـ وَهُوَ يُحَدِّثُ')).toBe(true);
+  });
+
+  it('keeps a story matn whole when the Prophet is named inside it', () => {
+    // bukhari:12 — «أن رجلا سأل النبي ﷺ» names the Prophet in the matn.
+    const arabicText =
+      'حَدَّثَنَا عَمْرُو بْنُ خَالِدٍ، قَالَ حَدَّثَنَا اللَّيْثُ، عَنْ يَزِيدَ، عَنْ أَبِي الْخَيْرِ، عَنْ عَبْدِ اللَّهِ بْنِ عَمْرٍو ـ رضى الله عنهما ـ أَنَّ رَجُلاً، سَأَلَ النَّبِيَّ صلى الله عليه وسلم أَىُّ الإِسْلاَمِ خَيْرٌ قَالَ " تُطْعِمُ الطَّعَامَ';
+
+    const result = splitHadith({ ...base, arabicText });
+
+    expect(result.isnadText.endsWith('رضى الله عنهما ـ')).toBe(true);
+    expect(result.matnText.startsWith('أَنَّ رَجُلاً')).toBe(true);
+  });
+
+  it('ends the isnad on the Prophet when the honorific is missing', () => {
+    // bukhari:4313 — «أن رسول الله قام يوم الفتح»، i.e. no ﷺ and no قال.
+    const arabicText =
+      'حَدَّثَنَا إِسْحَاقُ، حَدَّثَنَا أَبُو عَاصِمٍ، عَنِ ابْنِ جُرَيْجٍ، قَالَ أَخْبَرَنِي حَسَنُ بْنُ مُسْلِمٍ، عَنْ مُجَاهِدٍ، أَنَّ رَسُولَ اللَّهِ قَامَ يَوْمَ الْفَتْحِ فَقَالَ " إِنَّ اللَّهَ حَرَّمَ مَكَّةَ يَوْمَ خَلَقَ السَّمَوَاتِ وَالأَرْضَ';
+
+    const result = splitHadith({ ...base, arabicText });
+
+    expect(result.isnadText.endsWith('أَنَّ رَسُولَ اللَّهِ')).toBe(true);
+    expect(result.matnText.startsWith('قَامَ يَوْمَ الْفَتْحِ')).toBe(true);
+    expect(result.boundary).toBe('prophet-marker');
+  });
+
+  it('stops at the name when the segmenter swallows a tafsir note', () => {
+    // bukhari:5 — «عن ابن عباس، في قوله تعالى {…}» : the note is the matn.
+    const arabicText =
+      'حَدَّثَنَا مُوسَى بْنُ إِسْمَاعِيلَ، قَالَ حَدَّثَنَا أَبُو عَوَانَةَ، قَالَ حَدَّثَنَا مُوسَى بْنُ أَبِي عَائِشَةَ، قَالَ حَدَّثَنَا سَعِيدُ بْنُ جُبَيْرٍ، عَنِ ابْنِ عَبَّاسٍ، فِي قَوْلِهِ تَعَالَى { لاَ تُحَرِّكْ بِهِ لِسَانَكَ لِتَعْجَلَ بِهِ } قَالَ كَانَ رَسُولُ اللَّهِ صلى الله عليه وسلم يُعَالِجُ مِنَ التَّنْزِيلِ شِدَّةً';
+
+    const result = splitHadith({ ...base, arabicText });
+
+    expect(result.isnadText.endsWith('عَنِ ابْنِ عَبَّاسٍ')).toBe(true);
+    expect(result.matnText.startsWith('فِي قَوْلِهِ تَعَالَى')).toBe(true);
+  });
+
+  it('stops at the narrator when the report is an abridgement', () => {
+    // muslim:9 — «بهذا الإسناد مثله غير أن…» is the matn of a shortened report.
+    const arabicText =
+      'حَدَّثَنَا مُحَمَّدُ بْنُ عَبْدِ اللَّهِ بْنِ نُمَيْرٍ، حَدَّثَنَا مُحَمَّدُ بْنُ بِشْرٍ، حَدَّثَنَا أَبُو حَيَّانَ التَّيْمِيُّ، بِهَذَا الإِسْنَادِ مِثْلَهُ غَيْرَ أَنَّ فِي رِوَايَتِهِ " إِذَا وَلَدَتِ الأَمَةُ بَعْلَهَا "';
+
+    const result = splitHadith({ ...base, arabicText });
+
+    expect(result.isnadText.endsWith('أَبُو حَيَّانَ التَّيْمِيُّ')).toBe(true);
+    expect(result.matnText.startsWith('بِهَذَا الإِسْنَادِ')).toBe(true);
+  });
+
+  it('treats «زوج النبي ﷺ» as an apposition, not as the handover', () => {
+    // muslim:611.01 — «حدثتني عائشة، زوج النبي ﷺ أن رسول الله ﷺ…».
+    const arabicText =
+      'قَالَ عُرْوَةُ وَلَقَدْ حَدَّثَتْنِي عَائِشَةُ، زَوْجُ النَّبِيِّ صلى الله عليه وسلم أَنَّ رَسُولَ اللَّهِ صلى الله عليه وسلم كَانَ يُصَلِّي الْعَصْرَ وَالشَّمْسُ فِي حُجْرَتِهَا';
+
+    const result = splitHadith({ ...base, arabicText });
+
+    expect(result.isnadText).toContain('حَدَّثَتْنِي عَائِشَةُ');
+    expect(result.matnText.startsWith('كَانَ يُصَلِّي الْعَصْرَ')).toBe(true);
+  });
+
+  it('does not pull the cut into the matn from a second sanad printed inside it', () => {
+    // bukhari:10 — after the first handover the matn re-cites the hadith with a
+    // fresh «وقال عبد الأعلى عن داود…» chain; that must not move the boundary.
+    const arabicText =
+      'حَدَّثَنَا آدَمُ بْنُ أَبِي إِيَاسٍ، قَالَ حَدَّثَنَا شُعْبَةُ، عَنْ عَبْدِ اللَّهِ بْنِ أَبِي السَّفَرِ، وَإِسْمَاعِيلَ، عَنِ الشَّعْبِيِّ، عَنْ عَبْدِ اللَّهِ بْنِ عَمْرٍو رضى الله عنهما عَنِ النَّبِيِّ صلى الله عليه وسلم قَالَ " الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ مِنْ لِسَانِهِ وَيَدِهِ " قَالَ وَقَالَ أَبُو مُعَاوِيَةَ حَدَّثَنَا دَاوُدُ عَنْ عَامِرٍ عَنْ عَبْدِ اللَّهِ عَنِ النَّبِيِّ صلى الله عليه وسلم قَالَ " الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ "';
+
+    const result = splitHadith({ ...base, arabicText });
+
+    expect(result.matnText.startsWith('الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ')).toBe(true);
+    expect(result.isnadText).not.toContain('أَبُو مُعَاوِيَةَ');
+  });
+
+  it('renders a muallaq head and its hanging matn', () => {
+    // bukhari:188 — «وقال أبو موسى دعا النبي ﷺ…» — one hanging link, no chain.
+    const arabicText =
+      'وَقَالَ أَبُو مُوسَى دَعَا النَّبِيُّ صلى الله عليه وسلم بِقَدَحٍ فِيهِ مَاءٌ، فَغَسَلَ يَدَيْهِ وَوَجْهَهُ فِيهِ';
+
+    const result = splitHadith({ ...base, arabicText });
+
+    expect(result.isnadText).toBe('وَقَالَ أَبُو مُوسَى');
+    expect(result.matnText.startsWith('دَعَا النَّبِيُّ')).toBe(true);
+  });
 });
