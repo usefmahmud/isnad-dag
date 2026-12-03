@@ -1,0 +1,371 @@
+{
+  "generatedAt": "2026-12-03T17:44:09+00:00",
+  "what": "gated LLM extraction on a stratified 300-record sample; gold metrics on the 50 gold rows inside it",
+  "model": "deepseek-v4.1-flash",
+  "promptVersion": 2,
+  "params": {
+    "batchSize": 8,
+    "concurrency": 2,
+    "cacheDir": "data/out/llm-cache-300"
+  },
+  "sample": {
+    "total": 300,
+    "strata": {
+      "low": 150,
+      "mid": 100,
+      "gold": 50
+    },
+    "confidence": {
+      "low": {
+        "0": 114,
+        "0.7": 35,
+        "0.55": 1
+      },
+      "mid": {
+        "0.9": 100
+      },
+      "gold": {
+        "0.96": 25,
+        "0.9": 24,
+        "0.6": 1
+      }
+    },
+    "goldMissingFromCorpus": []
+  },
+  "run": {
+    "recordsSelected": 300,
+    "recordsWithChains": 299,
+    "chainRows": 492,
+    "splitRows": 299,
+    "validationFailures": 42,
+    "validationFailureReasons": {
+      "matn_text head is not in the source": 27,
+      "chain 0 link 5": 3,
+      "no chains; answer has no chains": 2,
+      "chain 1 link 0": 3,
+      "chain 4 link 2": 1,
+      "chain 7 link 2": 1,
+      "chain 1 link 4": 1,
+      "chain 1 link 2": 1,
+      "isnad_text is not a slice of the source; isnad_text tail is ": 1,
+      "isnad_text is not a slice of the source; chain 1 link 3": 1,
+      "chain 1 link 1": 1
+    },
+    "costUsdCompletedInvocation": 0.125,
+    "callsCompletedInvocation": 74,
+    "costUsdEstimateWholeSample": 0.16,
+    "callsEstimateWholeSample": 110
+  },
+  "goldMetrics": {
+    "records": 50,
+    "predictedRecords": 299,
+    "missing": [],
+    "links": {
+      "precision": 0.944,
+      "recall": 0.9854,
+      "f1": 0.9642,
+      "matched": 337,
+      "predicted": 357,
+      "gold": 342
+    },
+    "termAccuracy": 0.9703,
+    "kindRecordAccuracy": 0.9,
+    "positionZeroAccuracy": 1,
+    "verbatimViolations": 3,
+    "boundary": {
+      "exact": 34,
+      "accuracy": 0.68,
+      "wordPrecision": 0.9113,
+      "wordRecall": 0.9819,
+      "wordF1": 0.9453,
+      "meanWordOffset": 3.26
+    },
+    "boundaryFailures": [
+      {
+        "hadithId": "bukhari:4",
+        "goldCut": 124,
+        "predictedCut": 202,
+        "goldTail": "ِرَ بْنَ عَبْدِ اللَّهِ الأَنْصَارِيَّ، قَالَ ـ وَهُوَ يُحَدِّثُ عَنْ ",
+        "predictedTail": " الْوَحْىِ، فَقَالَ ـ فِي حَدِيثِهِ ‏\"‏ بَيْنَا أَنَا أَمْشِي، إِذْ سَ"
+      },
+      {
+        "hadithId": "bukhari:9",
+        "goldCut": 270,
+        "predictedCut": 259,
+        "goldTail": "لنَّبِيِّ صلى الله عليه وسلم قَالَ ‏ \"‏ الإِيمَانُ بِضْعٌ وَسِتُّونَ ش",
+        "predictedTail": "نه ـ عَنِ النَّبِيِّ صلى الله عليه وسلم قَالَ ‏ \"‏ الإِيمَانُ بِضْعٌ و"
+      },
+      {
+        "hadithId": "bukhari:10",
+        "goldCut": 239,
+        "predictedCut": 228,
+        "goldTail": "لنَّبِيِّ صلى الله عليه وسلم قَالَ ‏ \"‏ الْمُسْلِمُ مَنْ سَلِمَ الْمُس",
+        "predictedTail": "ما ـ عَنِ النَّبِيِّ صلى الله عليه وسلم قَالَ ‏ \"‏ الْمُسْلِمُ مَنْ سَ"
+      },
+      {
+        "hadithId": "bukhari:16",
+        "goldCut": 197,
+        "predictedCut": 186,
+        "goldTail": "لنَّبِيِّ صلى الله عليه وسلم قَالَ ‏ \"‏ ثَلاَثٌ مَنْ كُنَّ فِيهِ وَجَد",
+        "predictedTail": "َسٍ، عَنِ النَّبِيِّ صلى الله عليه وسلم قَالَ ‏ \"‏ ثَلاَثٌ مَنْ كُنَّ "
+      },
+      {
+        "hadithId": "bukhari:47",
+        "goldCut": 224,
+        "predictedCut": 213,
+        "goldTail": "َ اللَّهِ صلى الله عليه وسلم قَالَ ‏ \"‏ مَنِ اتَّبَعَ جَنَازَةَ مُسْلِ",
+        "predictedTail": "َنَّ رَسُولَ اللَّهِ صلى الله عليه وسلم قَالَ ‏ \"‏ مَنِ اتَّبَعَ جَنَا"
+      },
+      {
+        "hadithId": "bukhari:65",
+        "goldCut": 205,
+        "predictedCut": 157,
+        "goldTail": "لنَّبِيُّ صلى الله عليه وسلم كِتَابًا ـ أَوْ أَرَادَ أَنْ يَكْتُبَ ـ ف",
+        "predictedTail": "َادَةَ، عَنْ أَنَسِ بْنِ مَالِكٍ، قَالَ كَتَبَ النَّبِيُّ صلى الله علي"
+      },
+      {
+        "hadithId": "bukhari:160",
+        "goldCut": 121,
+        "predictedCut": 272,
+        "goldTail": "ِنْ عُرْوَةُ يُحَدِّثُ عَنْ حُمْرَانَ،، فَلَمَّا تَوَضَّأَ عُثْمَانُ ق",
+        "predictedTail": "نَّبِيَّ صلى الله عليه وسلم يَقُولُ ‏\"‏ لاَ يَتَوَضَّأُ رَجُلٌ فَيُحْس"
+      },
+      {
+        "hadithId": "bukhari:214",
+        "goldCut": 282,
+        "predictedCut": 246,
+        "goldTail": "الَ كَانَ النَّبِيُّ صلى الله عليه وسلم يَتَوَضَّأُ عِنْدَ كُلِّ صَلاَ",
+        "predictedTail": "َمْرُو بْنُ عَامِرٍ، عَنْ أَنَسٍ، قَالَ كَانَ النَّبِيُّ صلى الله عليه"
+      },
+      {
+        "hadithId": "bukhari:230",
+        "goldCut": 259,
+        "predictedCut": 278,
+        "goldTail": "ٍ، عَنْ سُلَيْمَانَ بْنِ يَسَارٍ، قَالَ سَأَلْتُ عَائِشَةَ عَنِ الْمَن",
+        "predictedTail": " بْنِ يَسَارٍ، قَالَ سَأَلْتُ عَائِشَةَ عَنِ الْمَنِيِّ، يُصِيبُ الثَّ"
+      },
+      {
+        "hadithId": "bukhari:4313",
+        "goldCut": 147,
+        "predictedCut": 182,
+        "goldTail": "، عَنْ مُجَاهِدٍ، أَنَّ رَسُولَ اللَّهِ قَامَ يَوْمَ الْفَتْحِ فَقَالَ",
+        "predictedTail": "َّهِ قَامَ يَوْمَ الْفَتْحِ فَقَالَ ‏\"‏ إِنَّ اللَّهَ حَرَّمَ مَكَّةَ "
+      },
+      {
+        "hadithId": "muslim:9",
+        "goldCut": 130,
+        "predictedCut": 150,
+        "goldTail": "حَدَّثَنَا أَبُو حَيَّانَ التَّيْمِيُّ، بِهَذَا الإِسْنَادِ مِثْلَهُ غ",
+        "predictedTail": "َّانَ التَّيْمِيُّ، بِهَذَا الإِسْنَادِ مِثْلَهُ غَيْرَ أَنَّ فِي رِوَ"
+      },
+      {
+        "hadithId": "muslim:13.01",
+        "goldCut": 175,
+        "predictedCut": 240,
+        "goldTail": "ْحَةَ، قَالَ حَدَّثَنِي أَبُو أَيُّوبَ، أَنَّ أَعْرَابِيًّا، عَرَضَ لِ",
+        "predictedTail": "ضَ لِرَسُولِ اللَّهِ صلى الله عليه وسلم وَهُوَ فِي سَفَرٍ ‏.‏ فَأَخَذَ"
+      },
+      {
+        "hadithId": "muslim:14.02",
+        "goldCut": 161,
+        "predictedCut": 330,
+        "goldTail": " أَبِي زُرْعَةَ، عَنْ أَبِي هُرَيْرَةَ، أَنَّ أَعْرَابِيًّا، جَاءَ إِل",
+        "predictedTail": "ْتُهُ دَخَلْتُ الْجَنَّةَ ‏.‏ قَالَ ‏\"‏ تَعْبُدُ اللَّهَ لاَ تُشْرِكُ "
+      },
+      {
+        "hadithId": "muslim:38",
+        "goldCut": 383,
+        "predictedCut": 507,
+        "goldTail": "فِيِّ، قَالَ قُلْتُ يَا رَسُولَ اللَّهِ قُلْ لِي فِي الإِسْلاَمِ قَوْل",
+        "predictedTail": "ِ أَبِي أُسَامَةَ غَيْرَكَ - قَالَ ‏ \"‏ قُلْ آمَنْتُ بِاللَّهِ فَاسْتَ"
+      },
+      {
+        "hadithId": "muslim:352",
+        "goldCut": 136,
+        "predictedCut": 318,
+        "goldTail": "هِيمَ بْنِ قَارِظٍ، أَخْبَرَهُ أَنَّهُ، وَجَدَ أَبَا هُرَيْرَةَ يَتَوَ",
+        "predictedTail": "اللَّهِ صلى الله عليه وسلم يَقُولُ ‏ \"‏ تَوَضَّئُوا مِمَّا مَسَّتِ الن"
+      },
+      {
+        "hadithId": "muslim:1083",
+        "goldCut": 142,
+        "predictedCut": 274,
+        "goldTail": "ِّ، أَنَّ النَّبِيَّ صلى الله عليه وسلم أَقْسَمَ أَنْ لاَ يَدْخُلَ عَل",
+        "predictedTail": "رْوَةُ عَنْ عَائِشَةَ - رضى الله عنها - قَالَتْ لَمَّا مَضَتْ تِسْعٌ و"
+      }
+    ],
+    "strata": {
+      "simple": {
+        "records": 30,
+        "links": {
+          "precision": 0.9577,
+          "recall": 0.9891,
+          "f1": 0.9731,
+          "matched": 181,
+          "predicted": 189,
+          "gold": 183
+        },
+        "kindRecordAccuracy": 0
+      },
+      "similar-names": {
+        "records": 13,
+        "links": {
+          "precision": 0.8837,
+          "recall": 0.9744,
+          "f1": 0.9268,
+          "matched": 76,
+          "predicted": 86,
+          "gold": 78
+        },
+        "kindRecordAccuracy": 0
+      },
+      "muallaq": {
+        "records": 5,
+        "links": {
+          "precision": 0.8,
+          "recall": 0.9231,
+          "f1": 0.8571,
+          "matched": 12,
+          "predicted": 15,
+          "gold": 13
+        },
+        "kindRecordAccuracy": 0
+      },
+      "collective": {
+        "records": 7,
+        "links": {
+          "precision": 0.9778,
+          "recall": 0.9778,
+          "f1": 0.9778,
+          "matched": 88,
+          "predicted": 90,
+          "gold": 90
+        },
+        "kindRecordAccuracy": 0
+      },
+      "tahwil": {
+        "records": 10,
+        "links": {
+          "precision": 0.9912,
+          "recall": 1,
+          "f1": 0.9956,
+          "matched": 113,
+          "predicted": 114,
+          "gold": 113
+        },
+        "kindRecordAccuracy": 0
+      },
+      "mursal": {
+        "records": 4,
+        "links": {
+          "precision": 0.7931,
+          "recall": 1,
+          "f1": 0.8846,
+          "matched": 23,
+          "predicted": 29,
+          "gold": 23
+        },
+        "kindRecordAccuracy": 0
+      }
+    },
+    "failures": [
+      {
+        "hadithId": "muslim:10",
+        "gold": [
+          "زهير بن حرب",
+          "جرير",
+          "عماره",
+          "ابي زرعه",
+          "ابي هريره"
+        ],
+        "predicted": [
+          "زهير بن حرب",
+          "جرير",
+          "عماره وهو ابن القعقاع",
+          "ابي زرعه",
+          "ابي هريره"
+        ],
+        "f1": 0.8
+      },
+      {
+        "hadithId": "muslim:34",
+        "gold": [
+          "محمد بن يحيي بن ابي عمر المكي",
+          "عبد العزيز",
+          "يزيد بن الهاد",
+          "محمد بن ابراهيم",
+          "عامر بن سعد",
+          "العباس بن عبد المطلب"
+        ],
+        "predicted": [
+          "محمد بن يحيي بن ابي عمر المكي",
+          "عبد العزيز وهو ابن محمد الدراوردي",
+          "يزيد بن الهاد",
+          "محمد بن ابراهيم",
+          "عامر بن سعد",
+          "العباس بن عبد المطلب",
+          "بشر بن الحكم",
+          "عبد العزيز وهو ابن محمد الدراوردي",
+          "يزيد بن الهاد",
+          "محمد بن ابراهيم",
+          "عامر بن سعد",
+          "العباس بن عبد المطلب"
+        ],
+        "f1": 0.8333
+      },
+      {
+        "hadithId": "muslim:41",
+        "gold": [
+          "حسن الحلواني",
+          "ابو عاصم",
+          "ابن جريج",
+          "ابا الزبير",
+          "جابرا",
+          "عبد بن حميد",
+          "ابو عاصم",
+          "ابن جريج",
+          "ابا الزبير",
+          "جابرا"
+        ],
+        "predicted": [
+          "حسن الحلواني",
+          "ابي عاصم",
+          "ابن جريج",
+          "ابا الزبير",
+          "جابرا",
+          "عبد بن حميد",
+          "ابي عاصم",
+          "ابن جريج",
+          "ابا الزبير",
+          "جابرا"
+        ],
+        "f1": 0.8
+      },
+      {
+        "hadithId": "muslim:611.01",
+        "gold": [
+          "عروه",
+          "عايشه"
+        ],
+        "predicted": [
+          "عروه",
+          "عايشه زوج النبي"
+        ],
+        "f1": 0.5
+      }
+    ]
+  },
+  "gate": {
+    "boundary": {
+      "value": 0.68,
+      "threshold": 0.95,
+      "pass": false
+    },
+    "chainsF1": {
+      "value": 0.9642,
+      "threshold": 0.9,
+      "pass": true
+    },
+    "verdict": "fix-first: chains pass, boundary fails"
+  }
+}

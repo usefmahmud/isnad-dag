@@ -116,15 +116,9 @@ boundary **exact 0.92 (46/50)**, ±1 word 0.92, word P **1.000**, word R 0.981,
 word F1 **0.990**, mean offset **0.56** words — against 0.40 for the M1 marker
 splitter (D14) and 0.58 for the intermediate rewrite.
 
-The four residual rows are **not** boundary-rule failures; each one is a gold or
-print artefact and is written down here instead of being tuned away:
-
-| row | gold says | why the rules cannot agree |
-|---|---|---|
-| `bukhari:65` | cut inside «كتب النبي ﷺ كتابا ـ أو أراد أن يكتب» | the gold keeps the first half of a printed *variant reading* in the isnad; no chain rule can infer where the editor split the variants |
-| `bukhari:160` | chain continues «… ولكن عروة يحدث عن حمران» | the print interrupts the chain with an editorial «ولكن»; the segmenter reads the interruption as part of the previous name |
-| `muslim:38` | «قال قلت يا رسول الله» stays in the isnad | the gold keeps the Companion's own opening words on the isnad side; that is a different convention from bukhari:12 |
-| `muslim:39` | «أن رجلا سأل رسول الله ﷺ» stays in the isnad | the *same* text is cut after the Companion in `bukhari:12`; the gold contradicts itself on this exact phrase |
+The four residual rows (`bukhari:65`, `bukhari:160`, `muslim:38`, `muslim:39`)
+are not boundary-rule failures: each one is a gold or print artefact, analysed
+row by row in D18.
 
 ### D14 — Rules alone do not clear the M2 gate; the LLM queue is the designed remedy
 Measured on the committed rules pipeline (commit `9ecbca3`) against gold-50:
@@ -214,7 +208,7 @@ inside it. `SplitResult.boundary` records which rule fired.
 
 ## Taken in M2 (tolerance metric and the LLM boundary)
 
-### D16 — Two boundary numbers, and the LLM does not replace the rules
+### D18 — Two boundary numbers, and the LLM does not replace the rules
 `eval:split-tolerance` scores every boundary two ways:
 
 - **exact** — the predicted cut is the gold cut;
@@ -275,6 +269,50 @@ Until those rows are brought onto one convention, the honest ceiling is 0.92–0
 and the metric to quote is **tolerant 0.92 with word precision 1.000**, not a
 number bought by teaching the model which row it is looking at. Escalating to the
 300-row sample and the full corpus waits on that gold decision (Q5 below).
+
+## Taken in M2 (gated LLM sample)
+
+### D19 — The gated 300-record LLM run: chains pass, boundary fails
+The owner's gate was measured on a stratified 300-record sample
+(`data/out/sample-300.manifest.json`): 150 from the low-confidence strata
+(`confidence` 0.0 / 0.55 / 0.7 — the records the rules flag), 100 at 0.9, and all
+50 gold rows for comparison. Model `deepseek-v4.1-flash`, `PROMPT_VERSION = 2`
+(batched full extraction: boundary + chains + terms), batch 8, concurrency 2, a
+dedicated cache (`data/out/llm-cache-300`) so no other run's entries are reused.
+
+Measured on the **50 gold rows inside the sample**
+(`data/out/eval-llm-300.json`, copy in `docs/eval-llm-300.json`):
+
+| metric | result | gate |
+|---|---:|---|
+| boundary exact | **0.68** (34/50) | ≥ 0.95 → **fail** |
+| boundary word F1 | 0.945 | — |
+| boundary mean word offset | 3.26 words | — |
+| chain link P / R / F1 | 0.944 / 0.985 / **0.964** | F1 ≥ 0.90 → **pass** |
+| transmission-term accuracy | 0.970 | — |
+| kind per record | 0.90 | — |
+| position-0 accuracy | 1.000 | — |
+| verbatim violations | **3** | 0 |
+
+**Decision: do not spend the 9,473-record pass on full extraction.** The chain
+side clears its gate; the boundary the same call produces does not, and it takes
+three links from the matn with it (the `bukhari:4313` and `muslim:1083` records
+where the model read a second sanad printed inside the matn, and `muslim:352`).
+
+The production policy that both measurement sets support is the split of labour
+in D18/D15: **boundary from the rules (0.92 exact, deterministic, free), links
+from the LLM (F1 0.964) on the residual review queue.** A dedicated boundary-only
+prompt (D18, few-shot) reaches 0.88 exact and is the right second opinion for the
+41 flagged rows, not a replacement.
+
+Cost accounting for this run (two CLI invocations, the first interrupted at the
+tool's 180 s limit after 63 records): the completed invocation reports **74 calls
+/ $0.1250 / 970 s**; the interrupted part is ≈ $0.03 at the same per-record rate,
+so the whole 300-record sample is **≈ $0.16 and ≈ 110 calls**. Cache hits: 300 of
+300 on the resumed pass (`cached 0` only because the first pass had already
+written them). Ledger totals at snapshot — shared with the peer worker's runs,
+whose per-run entries were lost to a concurrent ledger write — are **741 calls,
+1,519 items, $0.783 modelled / $0.470 billed**.
 
 ## Open — owner input required
 

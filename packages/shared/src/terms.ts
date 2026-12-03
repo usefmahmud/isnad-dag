@@ -142,7 +142,48 @@ const TERM_ROWS: readonly TransmissionTerm[] = [
     notes: 'short form, first person',
   },
   {
+    surface: 'حدثناه',
+    canonical: 'حدثنا',
+    kind: 'sama',
+    strength: 3,
+    acceptsFrom: 'not-prophet',
+    notes: 'object-pronoun form; extremely common at the head of a repeat («وحدثناه فلان»)',
+  },
+  {
+    surface: 'حدثنيه',
+    canonical: 'حدثني',
+    kind: 'sama',
+    strength: 3,
+    acceptsFrom: 'not-prophet',
+    notes: 'first person with the object pronoun',
+  },
+  {
+    surface: 'أخبرناه',
+    canonical: 'أخبرنا',
+    kind: 'sama',
+    strength: 3,
+    acceptsFrom: 'not-prophet',
+    notes: 'object-pronoun form of أخبرنا',
+  },
+  {
+    surface: 'أخبرنيه',
+    canonical: 'أخبرني',
+    kind: 'sama',
+    strength: 3,
+    acceptsFrom: 'not-prophet',
+    notes: 'first person with the object pronoun',
+  },
+  {
+    surface: 'أنبأناه',
+    canonical: 'أنبأنا',
+    kind: 'sama',
+    strength: 3,
+    acceptsFrom: 'not-prophet',
+    notes: 'object-pronoun form of أنبأنا',
+  },
+  {
     surface: 'سمعت',
+
     canonical: 'سمعت',
     kind: 'sama',
     strength: 3,
@@ -466,7 +507,7 @@ export const CLAUSE_WORDS: readonly string[] = [
 ];
 
 /** Bumped whenever the term table or a matn-start pattern changes. */
-export const TERM_LEXICON_VERSION = 1;
+export const TERM_LEXICON_VERSION = 2;
 
 /**
  * The lookup key for a term: diacritics gone, alef/ya/ta unified, punctuation
