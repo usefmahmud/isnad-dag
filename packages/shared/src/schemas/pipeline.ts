@@ -95,8 +95,16 @@ export const ChainRecordSchema = z.object({
   needsReview: z.boolean(),
   /** Empty, or the reasons the extractor or the reviewer left a flag. */
   notes: z.array(z.string()),
-  /** `rules` = untouched extractor output; `manual` = reviewed correction. */
-  origin: z.enum(['rules', 'manual']),
+  /** `rules` = untouched extractor output; `llm` = model extraction; `manual` = reviewed correction. */
+  origin: z.enum(['rules', 'llm', 'manual']),
+  /**
+   * Identity of the tahwil group this chain belongs to: every branch printed
+   * around one «ح» shares it, so a reviewer can rebuild the record's structure.
+   */
+  groupId: z.string().min(1).default(''),
+  /** 0-based branch index inside the group; 0/1 when there is no tahwil. */
+  branchIndex: z.number().int().nonnegative().default(0),
+  branchCount: z.number().int().positive().default(1),
 });
 
 export type ChainRecord = z.infer<typeof ChainRecordSchema>;

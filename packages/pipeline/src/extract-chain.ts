@@ -1,16 +1,18 @@
 import { pathToFileURL } from 'node:url';
 
 import {
+  type ChainKind,
   type ChainRecord,
   ChainRecordSchema,
-  type ChainKind,
   type ExtractedLink,
   type SplitResult,
+  SAMA_SURFACES,
 } from '@isnad/shared';
 
 import { readJson, readJsonl, writeJson, writeJsonl } from './lib/io';
 import { paths } from './lib/paths';
-import { segmentIsnad } from './lib/segment';
+import { stripDiacritics } from './lib/arabic';
+import { expandCollective, segmentIsnad } from './lib/segment';
 
 /**
  * Phase 1, stage 3 — chains of narrators.
@@ -40,11 +42,27 @@ export interface OverrideFile {
   overrides: ChainOverride[];
 }
 
-export function chainsFromSplit(split: SplitResult): ChainRecord[] {
-  const segmented = segmentIsnad(split.isnadText);
-  const kindBase: ChainKind = segmented.segments.length > 1 ? 'tahwil' : 'main';
+/**
+ * A pure `عن` chain that reaches the Prophet with no hearing verb anywhere is
+ * the classical mursal shape. It is a *candidate*: without the rijal table (M3)
+ * the tool cannot know whether the last narrator is a Companion, so the chain
+ * is written as `mursal` and flagged — never asserted.
+ */
+const SAMA_PATTERN = new RegExp(`(?:${SAMA_SURFACES.join('|')})`);
 
-  return segmented.segments.map((segment) => {
+function looksMursal(isnadText: string): boolean {
+  const hasSama = SAMA_PATTERN.test(stripDiacritics(isnadText));
+  if (hasSama) return false;
+  return /(?:عن|أن)\s+(?:النبي|رسول\s+الله)/.test(stripDiacritics(isnadText));
+}
+
+export function chainsFromSplit(split: SplitResult): ChainRecord[] {
+  const segmented = expandCollective(segmentIsnad(split.isnadText));
+  const hasTahwil = segmented.segments.length > 1;
+  const kindBase: ChainKind = hasTahwil ? 'tahwil' : 'main';
+  const mursal = looksMursal(split.isnadText);
+
+  return segmented.segments.map((segment, branchIndex) => {
     const links: ExtractedLink[] = segment.slots.map((slot, position) => ({
       position,
       rawName: slot.rawName,
@@ -57,20 +75,32 @@ export function chainsFromSplit(split: SplitResult): ChainRecord[] {
       ...segment.slots.flatMap((slot, index) =>
         slot.flags.map((flag) => `slot ${index}: ${flag}`),
       ),
+      ...(mursal ? ['mursal_candidate'] : []),
+      ...(segment.reachesProphet ? [] : ['prophet_not_named']),
     ];
-    const flagged = segment.slots.some((slot) => slot.flags.length > 0);
+    const flagged =
+      segment.slots.some((slot) => slot.flags.length > 0) || segment.slots.length === 0;
+
+    const kind: ChainKind = !segment.startsWithSama
+      ? 'muallaq'
+      : mursal
+        ? 'mursal'
+        : kindBase;
 
     return ChainRecordSchema.parse({
       hadithId: split.hadithId,
       book: split.book,
       refNumber: split.refNumber,
       clusterId: split.clusterId,
-      kind: segment.startsWithSama ? kindBase : 'muallaq',
-      links,
+      kind,
+      links: links.length > 0 ? links : [{ position: 0, rawName: '—', transmissionTerm: null }],
       confidence: flagged ? Math.min(split.confidence, 0.55) : split.confidence,
-      needsReview: flagged || split.needsReview,
+      needsReview: flagged || split.needsReview || mursal,
       notes: [...new Set(notes)],
       origin: 'rules',
+      groupId: split.hadithId,
+      branchIndex,
+      branchCount: segmented.segments.length,
     });
   });
 }

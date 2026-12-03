@@ -59,12 +59,25 @@ export interface Slot {
   flags: string[];
 }
 
+/** Where the chain names the Prophet ﷺ, and the term that introduced him. */
+export interface ProphetSlot {
+  start: number;
+  end: number;
+  term: string | null;
+}
+
 export interface Segment {
   slots: Slot[];
-  /** True when the branch opens with a sama' term (سماع); false for mu'allaq. */
+  /** True when the branch opens with a sama' term (سماع); false for muallaq. */
   startsWithSama: boolean;
   /** True when the branch explicitly ends at «رسول الله ﷺ» / «النبي ﷺ». */
   reachesProphet: boolean;
+  /**
+   * The Prophet ﷺ is the graph root, never a narrator row, so he is not in
+   * `slots`; his position is kept here because the *splitter* needs to know
+   * exactly where the chain hands over to him (decisions.md D13).
+   */
+  prophet: ProphetSlot | null;
   notes: string[];
 }
 
@@ -121,6 +134,7 @@ function buildSegment(
   let buffer: Token[] = [];
   let currentTerm: string | null = null;
   let reachesProphet = false;
+  let prophet: ProphetSlot | null = null;
 
   const flush = (): void => {
     if (buffer.length === 0) {
@@ -147,6 +161,7 @@ function buildSegment(
       // The chain has reached the Prophet ﷺ — exactly what the boundary rule cut
       // at. He is the graph root, never a narrator row.
       reachesProphet = true;
+      prophet = { start: globalStart, end: globalEnd, term: currentTerm };
       buffer = [];
       currentTerm = null;
       return;
@@ -192,7 +207,7 @@ function buildSegment(
   const firstTerm = slots[0]?.term ?? null;
   const startsWithSama = firstTerm !== null && lookupTerm(firstTerm)?.kind === 'sama';
 
-  return { slots, startsWithSama, reachesProphet, notes: [] };
+  return { slots, startsWithSama, reachesProphet, prophet, notes: [] };
 }
 
 /**
@@ -216,6 +231,58 @@ export function segmentIsnad(isnadText: string): SegmentedIsnad {
   );
 
   return { segments, notes };
+}
+
+/** «مسدد» / «عبد الله بن محمد» — one to five words, not a clause. */
+function looksLikeName(part: string): boolean {
+  const words = stripDiacritics(part)
+    .split(/\s+/)
+    .map((word) => word.replace(/[^\u0621-\u064a]/g, ''))
+    .filter(Boolean);
+  if (words.length === 0 || words.length > 5) return false;
+  if (lookupTerm(words[0]!) !== null) return false;
+  return true;
+}
+
+/**
+ * Collective narration: «حدثنا مسدد وعبد الله بن محمد» names two shaykhs under
+ * one term. Each of them transmits the rest of the chain, so the record is two
+ * chains that differ only in that slot (PLAN §5.2).
+ */
+export function splitCollectiveName(rawName: string): string[] {
+  const parts = rawName.split(/\s+و\s+/);
+  if (parts.length !== 2) return [rawName];
+  if (!parts.every((part) => looksLikeName(part))) return [rawName];
+  return parts.map((part) => part.trim());
+}
+
+const MAX_COLLECTIVE_VARIANTS = 8;
+
+/**
+ * Expands every branch into one branch per collective combination. A record
+ * with no collective narration comes back unchanged (the common case).
+ */
+export function expandCollective(segmented: SegmentedIsnad): SegmentedIsnad {
+  const expanded: Segment[] = [];
+
+  for (const segment of segmented.segments) {
+    let variants: Slot[][] = [[]];
+    for (const slot of segment.slots) {
+      const names = splitCollectiveName(slot.rawName);
+      variants = variants.flatMap((variant) =>
+        names.map((name) => [...variant, { ...slot, rawName: name, flags: [...slot.flags] }]),
+      );
+      if (variants.length > MAX_COLLECTIVE_VARIANTS) {
+        variants = variants.slice(0, MAX_COLLECTIVE_VARIANTS);
+      }
+    }
+
+    for (const slots of variants) {
+      expanded.push({ ...segment, slots, notes: [...segment.notes] });
+    }
+  }
+
+  return { segments: expanded, notes: [...segmented.notes] };
 }
 
 /** Every slot in reading order across all branches. */
