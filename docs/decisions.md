@@ -303,7 +303,7 @@ The production policy that both measurement sets support is the split of labour
 in D18/D15: **boundary from the rules (0.92 exact, deterministic, free), links
 from the LLM (F1 0.964) on the residual review queue.** A dedicated boundary-only
 prompt (D18, few-shot) reaches 0.88 exact and is the right second opinion for the
-41 flagged rows, not a replacement.
+467 flagged rows, not a replacement.
 
 Cost accounting for this run (two CLI invocations, the first interrupted at the
 tool's 180 s limit after 63 records): the completed invocation reports **74 calls
