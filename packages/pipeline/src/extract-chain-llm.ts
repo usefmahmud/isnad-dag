@@ -14,6 +14,7 @@ import {
 
 import { readJsonl } from './lib/io';
 import { outDir, paths } from './lib/paths';
+import { atomicWriteText } from './lib/stage';
 import {
   PROMPT_VERSION,
   callWithRetry,
@@ -56,6 +57,8 @@ export interface ExtractLlmOptions {
   cacheDir?: string;
   ledgerPath?: string;
   failuresPath?: string;
+  /** Terminal classification of records whose text carries no extractable sanad. */
+  noIsnadPath?: string;
   only?: 'flagged' | 'all';
   /** `rules` keeps the splitter's boundary and asks the model only for links. */
   boundary?: 'llm' | 'rules';
@@ -81,6 +84,11 @@ export interface ExtractLlmSummary {
   flagged: number;
   /** Records that produced no row at all. */
   failed: number;
+  /**
+   * Records classified as «no extractable sanad» and stored as such. Terminal:
+   * the resume path skips them, so they can never be re-asked in a loop.
+   */
+  noIsnad: number;
   calls: number;
   usage: { inputTokens: number; outputTokens: number; costUsd: number };
   /** USD billed for this run alone (the ledger delta). */
@@ -90,6 +98,54 @@ export interface ExtractLlmSummary {
   /** Links dropped because they fell outside the rules boundary. */
   droppedLinks: number;
   wallSeconds: number;
+}
+
+/**
+ * A record whose text carries no extractable sanad. This is a *classification*,
+ * not a failure: either the model answered «no chains» or every name it found
+ * sits outside the splitter's isnad (a boundary the graph refuses to widen).
+ *
+ * Why it is a file and not a retry: an empty answer is cached content, so every
+ * retry re-reads the same empty answer for free and the run can never reach
+ * 100%. Recording the decision is what terminates the loop — the resume path
+ * reads this file and skips these ids.
+ */
+export type NoIsnadReason = 'no-chains-in-text' | 'no-narrator-inside-rules-isnad';
+
+export interface NoIsnadEntry {
+  hadithId: string;
+  book: string;
+  refNumber: number;
+  status: 'no_isnad';
+  reason: NoIsnadReason;
+  detail: string;
+  model: string;
+  promptVersion: number;
+  /** The splitter's isnad for the record (null when the boundary was the model's). */
+  isnadText: string | null;
+  arabicText: string;
+  decidedAt: string;
+}
+
+export function noIsnadEntry(
+  source: RawHadith,
+  reason: NoIsnadReason,
+  detail: string,
+  meta: { model: string; promptVersion: number; isnadText: string | null },
+): NoIsnadEntry {
+  return {
+    hadithId: source.id,
+    book: source.book,
+    refNumber: source.refNumber,
+    status: 'no_isnad',
+    reason,
+    detail,
+    model: meta.model,
+    promptVersion: meta.promptVersion,
+    isnadText: meta.isnadText,
+    arabicText: source.arabicText,
+    decidedAt: new Date().toISOString(),
+  };
 }
 
 /**
@@ -392,6 +448,32 @@ async function readDoneIds(outputPath: string): Promise<Set<string>> {
   }
 }
 
+interface NoIsnadFile {
+  status: 'no_isnad';
+  generatedAt: string;
+  count: number;
+  records: NoIsnadEntry[];
+}
+
+async function readNoIsnad(path: string): Promise<NoIsnadEntry[]> {
+  try {
+    const file = JSON.parse(await readFile(path, 'utf8')) as Partial<NoIsnadFile>;
+    return Array.isArray(file.records) ? file.records : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeNoIsnad(path: string, records: readonly NoIsnadEntry[]): Promise<void> {
+  const file: NoIsnadFile = {
+    status: 'no_isnad',
+    generatedAt: new Date().toISOString(),
+    count: records.length,
+    records: [...records],
+  };
+  await atomicWriteText(path, `${JSON.stringify(file, null, 2)}\n`);
+}
+
 async function acquireLock(path: string): Promise<() => Promise<void>> {
   try {
     await writeFile(path, `${process.pid}\n`, { flag: 'wx' });
@@ -445,6 +527,7 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
   const cacheDir = options.cacheDir ?? paths.llmCacheDir;
   const ledgerPath = options.ledgerPath ?? resolve(outDir, 'llm-usage.json');
   const failuresPath = options.failuresPath ?? resolve(outDir, 'llm-failures.jsonl');
+  const noIsnadPath = options.noIsnadPath ?? resolve(outDir, 'no-isnad.json');
   const startedAt = Date.now();
 
   const sources = await loadSources(options);
@@ -457,8 +540,11 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
       : null;
 
   const pending: Pending[] = [];
+  // Terminal classifications are as final as an extracted row: never re-ask them.
+  const noIsnadRecords = await readNoIsnad(noIsnadPath);
+  const noIsnadIds = new Set(noIsnadRecords.map((entry) => entry.hadithId));
   for (const source of sources) {
-    if (!flagged.has(source.id) || done.has(source.id)) continue;
+    if (!flagged.has(source.id) || done.has(source.id) || noIsnadIds.has(source.id)) continue;
     const cacheKey = itemCacheKey(config!, { hadithId: source.id, arabicText: source.arabicText });
     pending.push({ source, cacheKey, cached: null, isnad: rulesSplits?.get(source.id) });
     if (options.limit !== undefined && pending.length >= options.limit) break;
@@ -471,6 +557,7 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
     extracted: 0,
     flagged: 0,
     failed: 0,
+    noIsnad: 0,
     calls: 0,
     usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 },
     billedUsd: 0,
@@ -509,11 +596,11 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
   let milestone = 0.25;
   const progress = (): void => {
     if (totalWork === 0) return;
-    const done = summary.extracted + summary.failed;
+    const done = summary.extracted + summary.failed + summary.noIsnad;
     while (milestone <= 1 && done / totalWork >= milestone) {
       const pct = Math.round(milestone * 100);
       console.log(
-        `[progress] ${pct}% — ${done}/${totalWork} records · extracted ${summary.extracted} · flagged ${summary.flagged} · failed ${summary.failed} · $${spent().toFixed(3)} billed · ${((Date.now() - startedAt) / 1000).toFixed(0)}s`,
+        `[progress] ${pct}% — ${done}/${totalWork} records · extracted ${summary.extracted} · flagged ${summary.flagged} · no-isnad ${summary.noIsnad} · failed ${summary.failed} · $${spent().toFixed(3)} billed · ${((Date.now() - startedAt) / 1000).toFixed(0)}s`,
       );
       milestone = pct >= 100 ? 1.25 : milestone + 0.25;
     }
@@ -542,9 +629,39 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
     await appendFile(outputPath, records.map((record) => `${JSON.stringify(record)}\n`).join(''), 'utf8');
   };
 
+  /**
+   * One line per (record, reason): a resume pass re-walks the queue, and without
+   * the guard the same failure lands in the file once per pass — the 1911-line
+   * failures file was three passes over 600-odd records.
+   */
+  const failedSeen = new Set<string>();
   const fail = async (source: RawHadith, reason: string): Promise<void> => {
+    const key = `${source.id}\u0000${reason}`;
+    if (failedSeen.has(key)) return;
+    failedSeen.add(key);
     await mkdir(resolve(failuresPath, '..'), { recursive: true });
     await appendFile(failuresPath, `${JSON.stringify({ hadithId: source.id, reason })}\n`, 'utf8');
+  };
+
+  /**
+   * Records a terminal «no extractable sanad» decision. Called for a cached
+   * empty answer (never retried: it is the same bytes every time), and for an
+   * answer whose every link the splitter's boundary excludes. The entry is
+   * written before continuing, so a crash between two batches cannot resurrect
+   * the loop — the resume path reads it and skips the id.
+   */
+  const classifyNoIsnad = async (item: Pending, reason: NoIsnadReason, detail: string): Promise<void> => {
+    noIsnadIds.add(item.source.id);
+    summary.noIsnad += 1;
+    if (noIsnadRecords.some((entry) => entry.hadithId === item.source.id)) return;
+    noIsnadRecords.push(
+      noIsnadEntry(item.source, reason, detail, {
+        model: config!.model,
+        promptVersion: PROMPT_VERSION,
+        isnadText: item.isnad ?? null,
+      }),
+    );
+    await writeNoIsnad(noIsnadPath, noIsnadRecords);
   };
 
   /**
@@ -638,14 +755,22 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
       }
       const problems = validateExtraction(item.cached, item.source, item.source.id, item.isnad);
       if (!item.cached.chains || item.cached.chains.length === 0) {
-        summary.failed += 1;
-        await fail(item.source, 'cached answer has no chains');
+        // The cached answer said «no chains». Re-asking reads the same bytes
+        // back for free, forever — classify it once and move on.
+        await classifyNoIsnad(
+          item,
+          'no-chains-in-text',
+          'cached model answer carried no chains — classified once, not retried',
+        );
         continue;
       }
       const clamped = clampToBoundary(item.cached, item, problems);
       if (clamped.extraction.chains.length === 0) {
-        summary.failed += 1;
-        await fail(item.source, [...clamped.problems, 'every link is outside the rules isnad'].join('; '));
+        await classifyNoIsnad(
+          item,
+          'no-narrator-inside-rules-isnad',
+          'every narrator the model found sits outside the splitter isnad',
+        );
         continue;
       }
       await persist(toRecords(clamped.extraction, item.source, clamped.problems, item.isnad));
@@ -722,18 +847,20 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
         continue;
       }
       if (!Array.isArray(extraction.chains) || extraction.chains.length === 0) {
-        runFailures += 1;
-        summary.failed += 1;
-        await fail(item.source, [...problems, 'answer has no chains'].join('; '));
+        // The answer is well-formed but empty: one isolated retry already ran
+        // above, so this is the text's verdict, not a transport failure.
+        await classifyNoIsnad(item, 'no-chains-in-text', 'model answered no chains (after one isolated retry)');
         continue;
       }
 
       await writeCached(cachePath(cacheDir, item.cacheKey), { model: config.model, promptVersion: PROMPT_VERSION, extraction });
       const clamped = clampToBoundary(extraction, item, problems);
       if (clamped.extraction.chains.length === 0) {
-        runFailures += 1;
-        summary.failed += 1;
-        await fail(item.source, [...clamped.problems, 'every link is outside the rules isnad'].join('; '));
+        await classifyNoIsnad(
+          item,
+          'no-narrator-inside-rules-isnad',
+          'every narrator the model found sits outside the splitter isnad',
+        );
         continue;
       }
       await persist(toRecords(clamped.extraction, item.source, clamped.problems, item.isnad));
@@ -810,6 +937,7 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
     items: summary.extracted,
     calls: runCalls,
     failures: runFailures,
+    noIsnad: summary.noIsnad,
     usage: { ...runUsage },
     wallSeconds: (Date.now() - startedAt) / 1000,
   });
@@ -847,6 +975,7 @@ function parseArgs(argv: readonly string[]): ExtractLlmOptions & { help?: boolea
     else if (arg === '--splits') options.splitsPath = resolve(next()!);
     else if (arg === '--cache-dir') options.cacheDir = resolve(next()!);
     else if (arg === '--failures') options.failuresPath = resolve(next()!);
+    else if (arg === '--no-isnad') options.noIsnadPath = resolve(next()!);
     else if (arg === '--boundary') {
       const value = next();
       if (value !== 'rules' && value !== 'llm') throw new Error('--boundary takes rules|llm');
@@ -875,6 +1004,7 @@ async function main(): Promise<void> {
         '  --input FILE           corpus JSONL (default data/out/corpus.jsonl)',
         '  --split FILE           split JSONL that marks needsReview',
         '  --output FILE          output JSONL (default data/out/chains-llm.jsonl)',
+        '  --no-isnad FILE        terminal «no sanad» classifications (default data/out/no-isnad.json)',
         '  --dry-run              print the batches without calling the model',
         '',
         'env: ISNAD_LLM_API_KEY (or OPENCODE_GO_API_KEY), ISNAD_LLM_MODEL, ISNAD_LLM_BASE_URL',
@@ -889,7 +1019,7 @@ async function main(): Promise<void> {
   try {
     const summary = await extractChainLlm(options);
     console.log(
-      `extract-llm  selected ${summary.selected} · cached ${summary.fromCache} · extracted ${summary.extracted} · failed ${summary.failed}`,
+      `extract-llm  selected ${summary.selected} · cached ${summary.fromCache} · extracted ${summary.extracted} · no-isnad ${summary.noIsnad} · failed ${summary.failed}`,
     );
     console.log(
       `             calls ${summary.calls} · tokens ${summary.usage.inputTokens} in / ${summary.usage.outputTokens} out · $${summary.usage.costUsd.toFixed(4)} · ${summary.wallSeconds.toFixed(1)}s`,

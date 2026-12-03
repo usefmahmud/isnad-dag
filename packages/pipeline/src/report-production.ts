@@ -32,6 +32,7 @@ export interface ProductionReportOptions {
   ledgerPath?: string;
   evalChainsPath?: string;
   evalSplitPath?: string;
+  noIsnadPath?: string;
   statsPath?: string;
   docsPath?: string;
   coveragePath?: string;
@@ -48,8 +49,31 @@ interface LedgerTotals {
   wallSeconds: number;
 }
 
-const pct = (part: number, total: number): string =>
-  total === 0 ? '—' : `${((part / total) * 100).toFixed(1)}%`;
+interface LedgerFile {
+  totals: LedgerTotals;
+  runs: Array<{ params?: Record<string, unknown>; noIsnad?: number; failures?: number }>;
+}
+
+interface NoIsnadFile {
+  status: 'no_isnad';
+  count: number;
+  records: Array<{
+    hadithId: string;
+    book: string;
+    refNumber: number;
+    reason: string;
+    detail: string;
+    decidedAt: string;
+  }>;
+}
+
+const pct = (part: number, total: number): string => {
+  if (total === 0) return '—';
+  const value = (part / total) * 100;
+  // 14925/14931 must not print as «100.0%» and 6/14931 must not print as «0.0%»:
+  // near the ends the first decimal hides the whole story.
+  return `${value.toFixed(value < 1 || value > 99.9 ? 2 : 1)}%`;
+};
 
 const num = (value: unknown): string => (typeof value === 'number' ? String(value) : '—');
 
@@ -60,6 +84,11 @@ const top = (map: Map<string, number>, limit = 6): string => {
   const entries = [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
   if (entries.length === 0) return '—';
   return entries.map(([key, count]) => `\`${key}\` ${count}`).join(' · ');
+};
+
+const NO_ISNAD_LABEL: Record<string, string> = {
+  'no-chains-in-text': 'نص مطبوع بلا إسناد صريح (أو رد فارغ متخزّن)',
+  'no-narrator-inside-rules-isnad': 'الإسناد موجود لكن الحدّ الآلي قطعه قبل الرواة',
 };
 
 async function readOptionalJson<T>(path: string): Promise<T | null> {
@@ -88,15 +117,25 @@ export async function reportProduction(options: ProductionReportOptions = {}): P
   const llm = await readJsonlValidated(options.chainsLlmPath ?? paths.chainsLlm, ChainRecordSchema);
   const rules = await readJsonlValidated(options.chainsRulesPath ?? paths.chainsCorpus, ChainRecordSchema);
 
-  const ledger = await readOptionalJson<{ totals: LedgerTotals; runs: Array<{ params?: Record<string, unknown> }> }>(
-    options.ledgerPath ?? resolve(outDir, 'llm-usage.json'),
-  );
+  const ledger = options.ledgerPath
+    ? await readOptionalJson<LedgerFile>(options.ledgerPath)
+    : ((await readOptionalJson<LedgerFile>(resolve(outDir, 'llm-usage-full.json'))) ??
+      (await readOptionalJson<LedgerFile>(resolve(outDir, 'llm-usage.json'))));
   const chainEval = await readOptionalJson<Record<string, unknown>>(
     options.evalChainsPath ?? resolve(outDir, 'eval-chains-llm-production.json'),
   );
   const splitEval = await readOptionalJson<Record<string, unknown>>(
     options.evalSplitPath ?? resolve(outDir, 'eval-split-production.json'),
   );
+  const noIsnad = await readOptionalJson<NoIsnadFile>(options.noIsnadPath ?? resolve(outDir, 'no-isnad.json'));
+  // Every ledger under `data/out/` is a real spend; the report quotes the
+  // production one and states the project total next to it.
+  const ledgerTotals: number[] = [];
+  for (const name of ['llm-usage.json', 'llm-usage-full.json', 'llm-usage-fewshot.json', 'llm-usage-offsets.json']) {
+    const file = await readOptionalJson<LedgerFile>(resolve(outDir, name));
+    if (file?.totals) ledgerTotals.push(file.totals.billedUsd ?? 0);
+  }
+  const projectBilled = ledgerTotals.reduce((sum, value) => sum + value, 0);
 
   interface Book {
     corpus: number;
@@ -158,6 +197,13 @@ export async function reportProduction(options: ProductionReportOptions = {}): P
   const llmLinks = llm.reduce((sum, chain) => sum + chain.links.length, 0);
   const rulesRecords = rulesRecordIds.size;
   const covered = coveredIds.size;
+  // A record is *delivered* when it has an LLM chain row or a terminal
+  // «no extractable sanad» decision. The rules fallback is not coverage: on the
+  // six no-sanad records the rules segmenter emitted matn words as `muallaq`
+  // narrators, so counting it would launder a defect into a percentage.
+  const noIsnadRecords = noIsnad?.records ?? [];
+  const noIsnadIds = new Set(noIsnadRecords.map((entry) => entry.hadithId));
+  const delivered = llmRecordIds.size + [...noIsnadIds].filter((id) => !llmRecordIds.has(id)).length;
 
   const b = chainEval?.['links'] as Record<string, number> | undefined;
   const boundary = chainEval?.['boundary'] as Record<string, number> | undefined;
@@ -172,6 +218,7 @@ export async function reportProduction(options: ProductionReportOptions = {}): P
 
 - **تاريخ التوليد:** ${generatedAt}
 - **التركيبة المعتمدة:** boundary = **rules v9** · chains = **LLM v2** (text-in/text-out)
+- **الحالة النهائية (M2 مُقفل):** ${llmRecords} سلسلة مستخرجة + ${noIsnadRecords.length} بلا إسناد مستخرج = ${delivered}/${records} — لا صفوف معلّقة، ولا إعادة محاولة
 - **المصدر:** \`fawazahmed0/hadith-api@1\` (Unlicense) — راجع \`docs/data-sources.md\`
 
 ## 1. التغطية
@@ -183,9 +230,10 @@ export async function reportProduction(options: ProductionReportOptions = {}): P
 | سلاسل LLM (records) | ${llmRecords} | ${pct(llmRecords, records)} |
 | سلاسل LLM (chains) | ${llm.length} | — |
 | روابط LLM (links) | ${llmLinks} | — |
-| سلاسل rules (احتياطي) | ${rulesRecords} | ${pct(rulesRecords, records)} |
-| **مغطّى بأي سلسلة (LLM ∪ rules)** | **${covered}** | **${pct(covered, records)}** |
-| بلا أي سلسلة | ${records - covered} | ${pct(records - covered, records)} |
+| **أحاديث بلا إسناد مستخرج (تصنيف نهائي)** | **${noIsnadRecords.length}** | **${pct(noIsnadRecords.length, records)}** |
+| **مُسلَّم (LLM ∪ no_isnad)** | **${delivered}** | **${pct(delivered, records)}** |
+| غير مُسلَّم | ${records - delivered} | ${pct(records - delivered, records)} |
+| سلاسل rules (احتياطي — لا تُحتسب تغطية) | ${rulesRecords} | — |
 
 | الكتاب | corpus | فصل | سلاسل LLM | روابط |
 |---|---:|---:|---:|---:|
@@ -223,7 +271,12 @@ ${[...kinds.entries()].sort((a, c) => c[1] - a[1]).map(([kind, count]) => `| ${k
 | التكلفة بالأسعار المعلنة (list) | $${fixed(listCost)} |
 | **المخصوم فعلياً (billed)** | **$${fixed(billed)}** |
 | متوسط التكلفة للسجل | ${llmRecords === 0 ? '—' : `$${(billed / llmRecords).toFixed(5)}`} |
+| إجمالي المشروع (كل الـledgers) | $${fixed(projectBilled)} |
 | سقف التشغيل | $12.00 (إيقاف عند 90%) |
+
+المصدر: \`data/out/llm-usage-full.json\` — تشغيل الإنتاج (${num(totals?.items)} عنصرًا في
+${num(totals?.calls)} نداء). الـledger الآخر \`llm-usage.json\` معايرة gold-50 سابقة،
+وهو محسوب في «إجمالي المشروع» وحده.
 
 ## 5. بوابة gold-50 (نفس كود الإنتاج)
 
@@ -249,12 +302,25 @@ ${[...kinds.entries()].sort((a, c) => c[1] - a[1]).map(([kind, count]) => `| ${k
 | **verbatim violations** | **${num(chainEval?.['verbatimViolations'])}** | 0 |
 | boundary exact (من نفس التقرير) | ${boundary ? `${boundary['accuracy']} (${boundary['exact']}/50)` : '—'} | — |
 
-## 6. حدود معروفة
+## 6. أحاديث بلا إسناد مستخرج (${noIsnadRecords.length})
+
+هؤلاء **مصنَّفون نهائيًا** لا فاشلون: النص المطبوع نفسه إمّا مقتطف متن بلا سند، أو
+الإسناد موجود والحدّ الآلي قطعه قبل الرواة. لا يُعاد سؤال النموذج عنهم، ومحفوظون في
+\`data/out/no-isnad.json\` مع نصّهم الكامل ليُراجعوا في M3.
+
+| الحديث | الكتاب | الرقم | السبب | التفسير |
+|---|---|---:|---|---|
+${noIsnadRecords.length === 0 ? '| — | — | — | — | لا يوجد |' : noIsnadRecords.map((entry) => `| \`${entry.hadithId}\` | ${entry.book} | ${entry.refNumber} | \`${entry.reason}\` | ${NO_ISNAD_LABEL[entry.reason] ?? entry.detail} |`).join('\n')}
+
+## 7. حدود معروفة
 
 - **بدون M3 لا يوجد ربط رواة:** كل \`rawName\` لفظي كما ورد (D4)، بلا \`narrators\` ids.
 - **الحد ليس مثاليًا:** ${splitEval ? `${splitEval['exact']}/50` : '—'} فقط على gold-50؛ ${splitEval ? 50 - Number(splitEval['exact'] ?? 0) : '—'} سجلات ذيل للمراجعة البشرية، لا للنموذج (D15).
 - **الروابط خارج حد القواعد:** تُسقَط وتُعلَّم (\`dropped link outside rules isnad\`)، ولا تُوسَّع الحدود لتلائم النموذج (D15).
 - **gold-50** مُعلَّم آلياً/يدوياً بواسطة Omar ولم يراجعه مختص بعد (Q3).
+- **\`bukhari:6673\` إسناده موجود** (كتب إليّ محمد بن بشار…) لكن rules v9 قطع الإسناد عند
+  «قال أبو عبد الله» فسقط كل الرواة خارج الحدّ؛ صُنِّف \`no-isnad\` بسبب
+  \`no-narrator-inside-rules-isnad\` وهو بند إصلاح مفتوح للفصل، لا للنموذج (D20).
 `;
 
   const coverage = `# M2 coverage — ماذا يغطّي التشغيل الآن
@@ -263,8 +329,8 @@ ${[...kinds.entries()].sort((a, c) => c[1] - a[1]).map(([kind, count]) => `| ${k
 |---|---|---:|
 | استيراد النصين | ✅ كامل | ${records} حديث |
 | فصل الإسناد/المتن (rules v9) | ✅ كامل، مع تعليم | ${split.length} صف · ${split.filter((row) => row.needsReview).length} معلَّم |
-| استخراج السلاسل (LLM v2 على حد القواعد) | ${pct(llmRecords, records)} | ${llm.length} سلسلة · ${llmLinks} رابط |
-| سجلات بلا سلسلة LLM (احتياطي rules) | — | ${records - llmRecords} |
+| استخراج السلاسل (LLM v2 على حد القواعد) | ✅ مُقفل | ${llmRecords} سجل · ${llm.length} سلسلة · ${llmLinks} رابط |
+| أحاديث بلا إسناد مستخرج (تصنيف نهائي) | ✅ | ${noIsnadRecords.length} في \`data/out/no-isnad.json\` |
 | توسيع الإسناد الجماعي | ✅ | داخل LLM v2 |
 | تحويل (ح) + groupId | ✅ | ${kinds.get('tahwil') ?? 0} سلسلة |
 | معلّق (muallaq) | ✅ | ${kinds.get('muallaq') ?? 0} سلسلة |
@@ -278,13 +344,9 @@ ${[...kinds.entries()].sort((a, c) => c[1] - a[1]).map(([kind, count]) => `| ${k
 \`\`\`bash
 pnpm --filter @isnad/pipeline ingest -- --corpus
 pnpm --filter @isnad/pipeline split-corpus
-pnpm --filter @isnad/pipeline exec tsx src/extract-chain-llm.ts --all --boundary rules \\
-  --batch-size 8 --concurrency 4 --cost-cap 12
-pnpm --filter @isnad/pipeline exec tsx src/eval-split.ts --splits ../../data/out/split.jsonl \\
-  --output ../../data/out/eval-split-production.json
-pnpm --filter @isnad/pipeline exec tsx src/eval-chain-llm.ts --predictions ../../data/out/chains-llm.jsonl \\
-  --splits ../../data/out/split.jsonl --gold ../../data/gold/gold-50.jsonl \\
-  --output ../../data/out/eval-chains-llm-production.json
+pnpm --filter @isnad/pipeline exec tsx src/extract-chain-llm.ts --all --boundary rules --batch-size 8 --concurrency 4 --cost-cap 12 --ledger ../../data/out/llm-usage-full.json
+pnpm --filter @isnad/pipeline exec tsx src/eval-split.ts --splits ../../data/out/split.jsonl --output ../../data/out/eval-split-production.json
+pnpm --filter @isnad/pipeline exec tsx src/eval-chain-llm.ts --predictions ../../data/out/chains-llm.jsonl --splits ../../data/out/split.jsonl --gold ../../data/gold/gold-50.jsonl --output ../../data/out/eval-chains-llm-production.json
 pnpm --filter @isnad/pipeline report:production
 \`\`\`
 

@@ -266,6 +266,8 @@ export interface UsageLedger {
     items: number;
     calls: number;
     failures: number;
+    /** Records classified «no extractable sanad» (terminal, not a failure). */
+    noIsnad?: number;
     usage: LlmUsage;
     wallSeconds: number;
   }>;

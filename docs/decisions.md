@@ -314,6 +314,49 @@ written them). Ledger totals at snapshot — shared with the peer worker's runs,
 whose per-run entries were lost to a concurrent ledger write — are **741 calls,
 1,519 items, $0.783 modelled / $0.470 billed**.
 
+## Taken in M2 (closing the corpus run)
+
+### D20 — «No chains» is a terminal classification, not a retryable failure
+
+An answer with zero chains was cached like any other answer, and the resume path
+treated a cache hit with no chains as a failure: it wrote a failure line, wrote
+no row, and left the id out of the output file. The next pass therefore picked
+the same six records up again, hit the same cached empty answer — free, so the
+cost cap never fired — and stopped in the same place. Three passes produced
+three identical failure lines per record and a coverage number that could not
+move: **an empty cached answer is a loop, because the retry re-reads the exact
+bytes that failed**.
+
+The decision: an empty answer is a verdict on the *text*, not a transport error.
+
+- A cached answer with no chains is classified `no_isnad` with reason
+  `no-chains-in-text` **without any call**. An answer whose every narrator falls
+  outside the splitter's isnad is classified `no_isnad` with reason
+  `no-narrator-inside-rules-isnad`. Both are written to
+  `data/out/no-isnad.json` with the full printed text, the model, the prompt
+  version and the splitter's isnad, and the resume path skips those ids — the
+  classification is what terminates the loop, not a timeout.
+- A *fresh* structured answer with no chains still earns its one isolated retry
+  (the answer may be truncation, not a verdict); the retry's answer is then
+  final. Retrying beyond that changes the question, not the answer.
+- `no_isnad` is not a `failure` in the ledger and not a `needsReview` row: it is
+  a delivered, counted outcome. Target `--all` runs now end at
+  `extracted + no_isnad = corpus`.
+- The failures file dedupes `(hadithId, reason)`: a resume pass re-walks the
+  queue and, without the guard, the same transport failure is appended once per
+  pass (1,911 lines for 1,899 records).
+
+Closed state: **14,925 records with chains + 6 `no_isnad` = 14,931**. Five of the
+six are matn fragments the dataset prints without any sanad («وَعَضَّ رَجُلٌ يَدَ
+رَجُلٍ…», «وَكُنْتُ أَغْتَسِلُ أَنَا وَالنَّبِيُّ…»), where the rules fallback's
+`muallaq` chain is matn words posing as narrators — so the rules rows for these
+six are **not** counted as coverage in `stats.md` any more. The sixth,
+`bukhari:6673`, **does** have a sanad («كتب إليّ محمد بن بشار، حدثنا معاذ بن
+معاذ، حدثنا ابن عون، عن الشعبي…») and `rules v9` cut the isnad at the compiler's
+line «قال أبو عبد الله»; every narrator the model found then fell outside the
+boundary. That is an open splitter defect (`short_isnad`) for the review queue,
+not a model failure, and it is labelled as such in the report.
+
 ## Open — owner input required
 
 ### Q5 — One convention for the «أن رجلاً سأل…» frame
