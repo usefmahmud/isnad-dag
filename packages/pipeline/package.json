@@ -14,6 +14,9 @@
     "eval:chain-llm": "tsx src/eval-chain-llm.ts",
     "extract:llm": "tsx src/extract-chain-llm.ts",
     "eval:stats": "tsx src/eval-stats.ts",
+    "report:stats": "tsx src/report-stats.ts",
+    "extract-corpus": "tsx src/extract-corpus.ts",
+    "split-corpus": "tsx src/split-isnad.ts --corpus",
     "all": "tsx src/build-all.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
