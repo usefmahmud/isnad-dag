@@ -10,6 +10,8 @@
     "narrators": "tsx src/narrators.ts",
     "build-graph": "tsx src/build-graph.ts",
     "eval:split": "tsx src/eval-split.ts",
+    "eval:split-tolerance": "tsx src/eval-split-tolerance.ts",
+    "split:llm": "tsx src/llm-split-fewshot.ts",
     "eval:chain": "tsx src/eval-chain.ts",
     "eval:chain-llm": "tsx src/eval-chain-llm.ts",
     "extract:llm": "tsx src/extract-chain-llm.ts",
