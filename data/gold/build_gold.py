@@ -72,6 +72,28 @@ def find(view, idx, needle, start=0, what='name'):
     return pos, pos + len(needle)
 
 
+ARABIC_LETTER = re.compile(r'[\u0621-\u063a\u0641-\u064a]')
+
+
+def whole_word(text, start, end):
+    """Widen [start, end) to the whole printed word.
+
+    `unified()` drops the hamza and matching ignores diacritics, so a name
+    annotated as «أنس» resolves to «أَنَس» inside «أَنَسًا» and the slice would
+    cut the tanwin off. A raw_name must be the complete printed word (D4), so
+    the slice is extended over contiguous letters and hamzas — a space ends it.
+    """
+    while True:
+        k = end
+        while k < len(text) and DIAC.match(text[k]):
+            k += 1
+        if k < len(text) and ARABIC_LETTER.match(text[k]):
+            end = k + 1
+        else:
+            break
+    return start, end
+
+
 def build(rec, ann):
     text = rec['text']
     view, idx = view_with_map(text)
@@ -88,7 +110,8 @@ def build(rec, ann):
             s, e = find(view, idx, n, cursor, f'link {order} {name!r}')
             if idx[s] >= cut:
                 raise ValueError(f'link {name!r} starts after the boundary')
-            raw = text[idx[s]: idx[e - 1] + 1].strip()
+            w0, w1 = whole_word(text, idx[s], idx[e - 1] + 1)
+            raw = text[w0:w1].strip()
             links.append({'position': len(links), 'rawName': raw, 'transmissionTerm': term})
             cursor = e
         chains.append({'kind': chain_kind(ann), 'links': links})
