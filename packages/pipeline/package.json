@@ -4,9 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "ingest": "tsx src/ingest.ts",
     "split-isnad": "tsx src/split-isnad.ts",
     "extract-chain": "tsx src/extract-chain.ts",
+    "narrators": "tsx src/narrators.ts",
     "build-graph": "tsx src/build-graph.ts",
+    "all": "tsx src/build-all.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
   },
