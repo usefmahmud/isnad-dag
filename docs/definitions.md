@@ -217,3 +217,15 @@ both books, where `auto_accepted` means `narrator_id != null AND confidence >=
 - `no_candidate` links count in the denominator and in neither numerator.
 - The report prints numerator, denominator, the needs_review rate and the
   per-book split; a percentage without its denominator is not a measurement.
+
+### Chain coverage (تغطية الأسانيد)
+`chain_coverage = auto_accepted_chains / total_chains`, over the same corpus.
+`total_chains` is every chain in `data/out/chains-llm.jsonl` — **21,387** on the
+M3 baseline — and a chain is `auto_accepted` only when **every** link in it is
+auto-accepted by the definition above. One flagged link is enough to leave the
+chain in the denominator and out of the numerator; the report prints its flagged
+links and their reasons.
+
+Chain coverage answers "how much of the corpus is safe to graph"; link coverage
+answers "how much of the evidence is resolved". Both are printed side by side,
+never one instead of the other, and the milestone gate is stated on both.

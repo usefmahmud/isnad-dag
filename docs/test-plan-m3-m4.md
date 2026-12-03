@@ -55,12 +55,15 @@ and a rerun must select the identical sample (asserted by diff).
 | M3.4 | Candidate generation (`M3-04`) | 50 raw names | recall@10 `>= 0.98`; 0 capped links on gold | G-LINKS (subset) | `eval:candidates` output |
 | M3.5 | Constraint filter (`M3-05`) | 50 links | each filter's effect measured separately: links removed, correct removals, wrong removals = 0 on gold | G-LINKS | filter ablation table |
 | M3.6 | Linker + eval (`M3-06`) | **200 links** | **coverage `>= 85%`** (DEF-08); **wrong merges `= 0`** on the 200; accuracy at `confidence >= 0.90` `>= 0.95`; `confidence < 0.90 AND needs_review = false` `= 0`; every flagged link has an enum reason | G-LINKS | `eval:resolve` report |
+| M3.6b | Chain-level coverage (`M3-06`) | — | **chain coverage `>= 85%`** of the **21,387** chains in `data/out/chains-llm.jsonl` (DEF-08, Chain coverage): a chain counts only when every link in it is auto-accepted | chain inventory + `eval:resolve` report | chain-coverage table in `m3-linker.md` |
 | M3.7 | Registry size (`M3-01`/`M3-06`) | — | **`rijal.json` `<= 30 MB`** on disk (`du -b`, asserted in CI) | the shipped artifact | CI log |
 | M3.8 | Review queue (`M3-09`) | 30 flagged links | every reviewed link produces an append-only decision row; 0 pipeline-cleared flags | decision log | `review-queue-*.jsonl` |
 
 **M3 gate (all of the following, measured on the full corpus of both books):**
 
 - coverage `>= 85%` of narrator slots resolved to a single identity (DEF-08),
+- chain coverage `>= 85%` of the **21,387** chains, a chain counting only when
+  every one of its links is auto-accepted (DEF-08, *Chain coverage*),
 - `0` wrong merges in the 200-link audit,
 - `rijal.json <= 30 MB`,
 - every link below `0.90` confidence is `needs_review` **with a reason**,
@@ -104,6 +107,9 @@ assert count(confidence < 0.90 and needs_review == false) == 0
 assert count(needs_review and reason not in REASON_ENUM) == 0
 assert du -b data/out/rijal.json <= 30 * 1024 * 1024
 assert coverage_report.denominator == total_links                      # not a subset
+assert chain_coverage_report.denominator == 21387                     # every chain
+assert count(chain with any link lacking narrator_id or needs_review) == 0
+                                                                      # in the numerator only
 # M4
 assert all(llm_calls == 0 for stage in m4_manifest)
 assert all(c.number_count == len(c.member_ids) for c in clusters)
