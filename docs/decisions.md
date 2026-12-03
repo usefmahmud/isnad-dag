@@ -81,6 +81,45 @@ reviewer can always separate rules output from a hand decision. If a record is
 flagged and has no override, the stage **fails** instead of writing a chain it
 cannot justify. The LLM pass arrives in M2, on top of this baseline.
 
+## Taken in M2
+
+### D13 — The isnad ends at the last narrator, not at the last marker the splitter finds
+`data/gold/gold-50.jsonl` fixes the boundary convention:
+
+- the isnad ends after the last narrator slot, trailing honorific included;
+- when the text hands over to the Prophet ﷺ, the handover clause itself
+  («قال رسول الله ﷺ» / «أن النبي ﷺ») belongs to the isnad and the matn starts
+  with what he said;
+- a story matn that begins after the Companion («أن الحارث بن هشام سأل…»)
+  starts immediately after the Companion's honorific.
+
+`rawName` is the name only: a trailing `رضي الله عنه` / `صلى الله عليه وسلم` or a
+parenthetical (`وهو ابن القعقاع`, `على المنبر`) stays in the isnad text. Tahwil
+branches materialise the shared tail so each chain stands alone, and a
+collective isnad (`عن الحسن ومحمد`) becomes one chain per named narrator.
+
+*Why this is a decision and not a detail:* the M1 splitter cuts at the earliest
+Prophet-speech marker. On the gold set that convention is wrong for every story
+matn and for every record where the Prophet is mentioned again inside the matn.
+The measured gap is in D14.
+
+### D14 — Rules alone do not clear the M2 gate; the LLM queue is the designed remedy
+`eval:split` on gold-50: boundary accuracy **0.54** (27/50), word P 0.944 /
+R 0.740. `eval:chain`: link P 0.844 / R 0.702 / F1 **0.766**, term accuracy
+0.936, kind-per-record 0.80, position-0 0.76, verbatim violations 0.
+
+Both are below the plan thresholds (0.97 / 0.95), so M2 does **not** close on
+rules output. The failures are structural, not noise:
+
+1. the boundary is chosen by marker instead of by the end of the chain, so a
+   Prophet mention inside the matn pulls the cut into the matn;
+2. collective isnads are not expanded (`الحسن ومحمد` is written as one link);
+3. tahwil branches do not carry the shared tail, so each branch loses links.
+
+Fixed before any LLM pass is scaled: feeding 7,589 records to a model to paper
+over a boundary model we know is wrong would burn money and hide the defect.
+The LLM queue exists for the residual tail, not as the first line of defence.
+
 ## Open — owner input required
 
 ### Q1 — Repository visibility
