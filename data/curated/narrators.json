@@ -1,0 +1,698 @@
+{
+  "$comment": "Hand-built narrator table for the 20-hadith slice (M1). Matching is done on normalizeForMatch(raw_name), so rawNames are stored normalised; the verbatim form stays in chains-20.jsonl. No name here is a scholarly identification — this is a lookup for the graph, and anything doubtful is flagged.",
+  "narrators": [
+    {
+      "narratorKey": "abdullah_b_masud",
+      "canonicalName": "عبد الله بن مسعود",
+      "isCompanion": true,
+      "tabaqa": 1,
+      "needsReview": false,
+      "rawNames": [
+        "عبد الله بن مسعود"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abdullah_b_umar",
+      "canonicalName": "عبد الله بن عمر",
+      "isCompanion": true,
+      "tabaqa": 1,
+      "needsReview": false,
+      "rawNames": [
+        "ابن عمر"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abu_hurayra",
+      "canonicalName": "أبو هريرة",
+      "isCompanion": true,
+      "tabaqa": 1,
+      "needsReview": false,
+      "rawNames": [
+        "ابي هريرة"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abu_qatada_alansari",
+      "canonicalName": "أبو قتادة الأنصاري",
+      "isCompanion": true,
+      "tabaqa": 1,
+      "needsReview": false,
+      "rawNames": [
+        "ابي قتادة السلمي",
+        "ابا قتادة بن ربعي الانصاري"
+      ],
+      "note": "Two verbatim forms of the same Companion."
+    },
+    {
+      "narratorKey": "abu_said_alkhudri",
+      "canonicalName": "أبو سعيد الخدري",
+      "isCompanion": true,
+      "tabaqa": 1,
+      "needsReview": false,
+      "rawNames": [
+        "ابا سعيد الخدري"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "anas_b_malik",
+      "canonicalName": "أنس بن مالك",
+      "isCompanion": true,
+      "tabaqa": 1,
+      "needsReview": false,
+      "rawNames": [
+        "انس",
+        "انسا"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "salama_b_alakwa",
+      "canonicalName": "سلمة بن الأكوع",
+      "isCompanion": true,
+      "tabaqa": 1,
+      "needsReview": false,
+      "rawNames": [
+        "سلمة"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "umar_b_alkhattab",
+      "canonicalName": "عمر بن الخطاب",
+      "isCompanion": true,
+      "tabaqa": 1,
+      "needsReview": false,
+      "rawNames": [
+        "عمر بن الخطاب",
+        "عمر"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "amr_b_sulaym_alzuraqi",
+      "canonicalName": "عمرو بن سليم الزرقي",
+      "isCompanion": false,
+      "tabaqa": 2,
+      "needsReview": false,
+      "rawNames": [
+        "عمرو بن سليم الزرقي"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "ata_b_yasar",
+      "canonicalName": "عطاء بن يسار",
+      "isCompanion": false,
+      "tabaqa": 2,
+      "needsReview": false,
+      "rawNames": [
+        "عطاء بن يسار"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "qays_b_abi_hazim",
+      "canonicalName": "قيس بن أبي حازم",
+      "isCompanion": false,
+      "tabaqa": 2,
+      "needsReview": false,
+      "rawNames": [
+        "قيس بن ابي حازم"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "zayd_b_aslam",
+      "canonicalName": "زيد بن أسلم",
+      "isCompanion": false,
+      "tabaqa": 2,
+      "needsReview": false,
+      "rawNames": [
+        "زيد بن اسلم"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abu_qilaba",
+      "canonicalName": "أبو قلابة عبد الله بن زيد",
+      "isCompanion": false,
+      "tabaqa": 3,
+      "needsReview": false,
+      "rawNames": [
+        "ابي قلابة"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abu_salih",
+      "canonicalName": "أبو صالح ذكوان السمّان",
+      "isCompanion": false,
+      "tabaqa": 3,
+      "needsReview": false,
+      "rawNames": [
+        "ابي صالح"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "alqama_b_waqqas",
+      "canonicalName": "علقمة بن وقاص الليثي",
+      "isCompanion": false,
+      "tabaqa": 3,
+      "needsReview": false,
+      "rawNames": [
+        "علقمة بن وقاص الليثي",
+        "علقمة بن وقاص"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "amir_b_abdullah_alzubayri",
+      "canonicalName": "عامر بن عبد الله بن الزبير",
+      "isCompanion": false,
+      "tabaqa": 3,
+      "needsReview": false,
+      "rawNames": [
+        "عامر بن عبد الله بن الزبير"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "malik_b_abi_amir",
+      "canonicalName": "مالك بن أبي عامر",
+      "isCompanion": false,
+      "tabaqa": 3,
+      "needsReview": true,
+      "rawNames": [
+        "ابيه"
+      ],
+      "note": "The text says only «أبيه»; the referent is Abu Suhayl's father, identified from the parallel chains."
+    },
+    {
+      "narratorKey": "muhammad_b_ibrahim_altaymi",
+      "canonicalName": "محمد بن إبراهيم التيمي",
+      "isCompanion": false,
+      "tabaqa": 3,
+      "needsReview": false,
+      "rawNames": [
+        "محمد بن ابراهيم التيمي",
+        "محمد بن ابراهيم"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "qatada",
+      "canonicalName": "قتادة بن دعامة",
+      "isCompanion": false,
+      "tabaqa": 3,
+      "needsReview": false,
+      "rawNames": [
+        "قتادة"
+      ],
+      "note": "Bare name; fixed by the chain around it."
+    },
+    {
+      "narratorKey": "thumama_b_abdullah",
+      "canonicalName": "ثمامة بن عبد الله",
+      "isCompanion": false,
+      "tabaqa": 3,
+      "needsReview": false,
+      "rawNames": [
+        "ثمامة بن عبد الله"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "yazid_b_abi_ubayd",
+      "canonicalName": "يزيد بن أبي عبيد",
+      "isCompanion": false,
+      "tabaqa": 3,
+      "needsReview": false,
+      "rawNames": [
+        "يزيد بن ابي عبيد"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abd_alaziz_b_suhayb",
+      "canonicalName": "عبد العزيز بن صهيب",
+      "isCompanion": false,
+      "tabaqa": 4,
+      "needsReview": false,
+      "rawNames": [
+        "عبد العزيز بن صهيب",
+        "عبد العزيز"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abu_suhayl_nafi_b_malik",
+      "canonicalName": "نافع بن مالك أبو سهيل",
+      "isCompanion": false,
+      "tabaqa": 4,
+      "needsReview": false,
+      "rawNames": [
+        "نافع بن مالك بن ابي عامر ابو سهيل",
+        "ابي سهيل نافع بن مالك بن ابي عامر"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "amr_b_amir",
+      "canonicalName": "عمرو بن عامر",
+      "isCompanion": false,
+      "tabaqa": 4,
+      "needsReview": true,
+      "rawNames": [
+        "عمرو بن عامر"
+      ],
+      "note": "Bare-ish name with several possible bearers; left for M3 resolution."
+    },
+    {
+      "narratorKey": "ayyub_alsikhtiyani",
+      "canonicalName": "أيوب السختياني",
+      "isCompanion": false,
+      "tabaqa": 4,
+      "needsReview": false,
+      "rawNames": [
+        "ايوب"
+      ],
+      "note": "Bare name; fixed by the chain."
+    },
+    {
+      "narratorKey": "ikrima_b_khalid",
+      "canonicalName": "عكرمة بن خالد",
+      "isCompanion": false,
+      "tabaqa": 4,
+      "needsReview": false,
+      "rawNames": [
+        "عكرمة بن خالد"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "nafi_mawla_ibn_umar",
+      "canonicalName": "نافع مولى ابن عمر",
+      "isCompanion": false,
+      "tabaqa": 4,
+      "needsReview": false,
+      "rawNames": [
+        "نافع"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abdullah_b_almuthanna",
+      "canonicalName": "عبد الله بن المثنى",
+      "isCompanion": false,
+      "tabaqa": 5,
+      "needsReview": false,
+      "rawNames": [
+        "عبد الله بن المثنى"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abu_husayn",
+      "canonicalName": "أبو حصين عثمان بن عاصم",
+      "isCompanion": false,
+      "tabaqa": 5,
+      "needsReview": false,
+      "rawNames": [
+        "ابي حصين"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "ismail_b_abi_khalid",
+      "canonicalName": "إسماعيل بن أبي خالد",
+      "isCompanion": false,
+      "tabaqa": 5,
+      "needsReview": false,
+      "rawNames": [
+        "اسماعيل بن ابي خالد"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "yahya_b_said_alansari",
+      "canonicalName": "يحيى بن سعيد الأنصاري",
+      "isCompanion": false,
+      "tabaqa": 5,
+      "needsReview": false,
+      "rawNames": [
+        "يحيى بن سعيد الانصاري",
+        "يحيى بن سعيد"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abdullah_b_said",
+      "canonicalName": "عبد الله بن سعيد",
+      "isCompanion": false,
+      "tabaqa": 6,
+      "needsReview": true,
+      "rawNames": [
+        "عبد الله بن سعيد"
+      ],
+      "note": "Ambiguous: several narrators share this name; M3 must use the shaykh/tabaka constraints."
+    },
+    {
+      "narratorKey": "abdulwarith_b_said",
+      "canonicalName": "عبد الوارث بن سعيد",
+      "isCompanion": false,
+      "tabaqa": 6,
+      "needsReview": false,
+      "rawNames": [
+        "عبد الوارث"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "hanzala_b_abi_sufyan",
+      "canonicalName": "حنظلة بن أبي سفيان",
+      "isCompanion": false,
+      "tabaqa": 6,
+      "needsReview": false,
+      "rawNames": [
+        "حنظلة بن ابي سفيان"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "ismail_b_jafar",
+      "canonicalName": "إسماعيل بن جعفر",
+      "isCompanion": false,
+      "tabaqa": 6,
+      "needsReview": false,
+      "rawNames": [
+        "اسماعيل بن جعفر"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "sakhr_b_juwayriya",
+      "canonicalName": "صخر بن جويرية",
+      "isCompanion": false,
+      "tabaqa": 6,
+      "needsReview": false,
+      "rawNames": [
+        "صخر بن جويرية"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abdulsamad_b_abdulwarith",
+      "canonicalName": "عبد الصمد بن عبد الوارث",
+      "isCompanion": false,
+      "tabaqa": 7,
+      "needsReview": false,
+      "rawNames": [
+        "عبد الصمد"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abdulwahhab_althaqafi",
+      "canonicalName": "عبد الوهاب الثقفي",
+      "isCompanion": false,
+      "tabaqa": 7,
+      "needsReview": false,
+      "rawNames": [
+        "عبد الوهاب الثقفي"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abu_awana",
+      "canonicalName": "أبو عوانة الوضاح",
+      "isCompanion": false,
+      "tabaqa": 7,
+      "needsReview": false,
+      "rawNames": [
+        "ابو عوانة"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "malik_b_anas",
+      "canonicalName": "مالك بن أنس",
+      "isCompanion": false,
+      "tabaqa": 7,
+      "needsReview": false,
+      "rawNames": [
+        "مالك"
+      ],
+      "note": "Bare name; the shaykh and the matn fix the referent."
+    },
+    {
+      "narratorKey": "shuba",
+      "canonicalName": "شعبة بن الحجاج",
+      "isCompanion": false,
+      "tabaqa": 7,
+      "needsReview": false,
+      "rawNames": [
+        "شعبة"
+      ],
+      "note": "Bare name; fixed by the chain."
+    },
+    {
+      "narratorKey": "ibn_ulayya",
+      "canonicalName": "إسماعيل بن إبراهيم ابن علية",
+      "isCompanion": false,
+      "tabaqa": 8,
+      "needsReview": false,
+      "rawNames": [
+        "ابن علية"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "sufyan_b_uayna",
+      "canonicalName": "سفيان بن عيينة",
+      "isCompanion": false,
+      "tabaqa": 8,
+      "needsReview": true,
+      "rawNames": [
+        "سفيان"
+      ],
+      "note": "Bare «سفيان». In 1 and 73 the shaykh is al-Humaydi, which points to Ibn Uyayna; in 214 the parallel branch points to al-Thawri instead. Left flagged on purpose."
+    },
+    {
+      "narratorKey": "yahya_alqattan",
+      "canonicalName": "يحيى بن سعيد القطان",
+      "isCompanion": false,
+      "tabaqa": 8,
+      "needsReview": true,
+      "rawNames": [
+        "يحيى"
+      ],
+      "note": "Bare «يحيى»; the parallel branch makes al-Qattan the likely bearer."
+    },
+    {
+      "narratorKey": "abda_b_sulayman",
+      "canonicalName": "عبدة بن سليمان",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "عبدة"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abdullah_b_maslama_alqanabi",
+      "canonicalName": "عبد الله بن مسلمة القعنبي",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "عبد الله بن مسلمة"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abdullah_b_yusuf_altanisi",
+      "canonicalName": "عبد الله بن يوسف التنيسي",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "عبد الله بن يوسف"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "abu_mamar",
+      "canonicalName": "أبو معمر عبد الله بن عمرو",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "ابو معمر"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "adam_b_abi_iyas",
+      "canonicalName": "آدم بن أبي إياس",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "ادم"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "affan_b_muslim",
+      "canonicalName": "عفان بن مسلم",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "عفان"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "humaydi_abdullah_b_alzubayr",
+      "canonicalName": "الحميدي عبد الله بن الزبير",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "الحميدي عبد الله بن الزبير",
+        "الحميدي"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "ibn_salam",
+      "canonicalName": "محمد بن سلام البيكندي",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "ابن سلام"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "makkib_b_ibrahim",
+      "canonicalName": "المكي بن إبراهيم",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "المكي بن ابراهيم",
+        "مكي بن ابراهيم"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "muhammad_b_almuthanna_alzaman",
+      "canonicalName": "محمد بن المثنى الزمن",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "محمد بن المثنى"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "muhammad_b_yusuf_alfiryabi",
+      "canonicalName": "محمد بن يوسف الفيريابي",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "محمد بن يوسف"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "musa_b_ismail_altabudhaki",
+      "canonicalName": "موسى بن إسماعيل التبوذكي",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "موسى"
+      ],
+      "note": "Bare name; fixed by the chain."
+    },
+    {
+      "narratorKey": "musaddad_b_musarhad",
+      "canonicalName": "مسدد بن مسرهد",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "مسدد"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "qutayba_b_said",
+      "canonicalName": "قتيبة بن سعيد",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "قتيبة بن سعيد"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "sulayman_b_dawud_abu_alrabi",
+      "canonicalName": "سليمان بن داود أبو الربيع",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "سليمان ابو الربيع",
+        "سليمان بن داود ابو الربيع"
+      ],
+      "note": "Two verbatim forms, one person."
+    },
+    {
+      "narratorKey": "sulayman_b_harb",
+      "canonicalName": "سليمان بن حرب",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "سليمان بن حرب"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "ubaydullah_b_musa",
+      "canonicalName": "عبيد الله بن موسى",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "عبيد الله بن موسى"
+      ],
+      "note": ""
+    },
+    {
+      "narratorKey": "yaqub_b_ibrahim_aldawraqi",
+      "canonicalName": "يعقوب بن إبراهيم الدورقي",
+      "isCompanion": false,
+      "tabaqa": 9,
+      "needsReview": false,
+      "rawNames": [
+        "يعقوب بن ابراهيم"
+      ],
+      "note": ""
+    }
+  ]
+}

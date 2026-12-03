@@ -54,6 +54,33 @@ domain vocabulary stays in the data and in the UI.
 Nothing about this project depends on the Apple model toolchain; the pipeline
 uses the team router. (Recorded only so nobody imports assumptions from `fmkit`.)
 
+## Taken in M1
+
+### D10 — Madar is out-degree ≥ 2 in the rendered graph
+The DAG is drawn with the Prophet ﷺ at the top, so a cluster's routes are
+identical *above* the pivot and branch *below* it. Counting in-degree at the
+pivot does not work: edge merging collapses the repeated «النبي → أبو هريرة»
+edges of a four-path cluster into one. A node is therefore marked `isMadar` when
+its out-degree is ≥ 2 (the Prophet excluded).
+
+*Reversible:* it is one function in `build-graph.ts`; the field already exists in
+the graph contract.
+
+### D11 — `raw_name` keeps its tashkeel; matching uses a separate normalised form
+D4 says verbatim, and the dataset is fully vocalised, so `raw_name` is a slice of
+the original text including harakat («الْحُمَيْدِيُّ عَبْدُ اللَّهِ بْنُ
+الزُّبَيْرِ»). The narrator table stores the normalised form it matches on
+(diacritics stripped, alef unified, punctuation dropped) and a readable
+`canonicalName`. Nothing ever rewrites `raw_name`.
+
+### D12 — M1 `extract-chain` is rules plus reviewed corrections, no LLM
+The stage ships a deterministic segmenter (`packages/pipeline/src/lib/segment.ts`)
+and applies `data/curated/chain-overrides.json` where the rules cannot parse the
+text. An override is marked `origin: 'manual'` and carries a reason, so a
+reviewer can always separate rules output from a hand decision. If a record is
+flagged and has no override, the stage **fails** instead of writing a chain it
+cannot justify. The LLM pass arrives in M2, on top of this baseline.
+
 ## Open — owner input required
 
 ### Q1 — Repository visibility

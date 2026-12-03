@@ -5,6 +5,7 @@
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-border: var(--border);
+  --color-surface: var(--surface);
   --font-arabic: 'Noto Naskh Arabic', 'Amiri', 'Segoe UI', sans-serif;
 }
 
@@ -13,6 +14,10 @@
   --foreground: #1b1a17;
   --muted: #6b665c;
   --border: #e2dccd;
+  --surface: #fffdf8;
+  --node-surface: #fffdf8;
+  --node-text: #1b1a17;
+  --grid-dot: #d6cfc0;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -21,6 +26,10 @@
     --foreground: #f2ede1;
     --muted: #a49c8b;
     --border: #302c24;
+    --surface: #1b1a15;
+    --node-surface: #1b1a15;
+    --node-text: #f2ede1;
+    --grid-dot: #302c24;
   }
 }
 
@@ -28,4 +37,55 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-arabic);
+}
+
+/* --- graph canvas ------------------------------------------------------- */
+
+.isnad-canvas {
+  background:
+    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--foreground) 4%, transparent), transparent 65%),
+    var(--surface);
+}
+
+.isnad-canvas .react-flow__attribution {
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.isnad-canvas .react-flow__controls {
+  box-shadow: none;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.isnad-canvas .react-flow__controls-button {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  color: var(--foreground);
+  fill: var(--foreground);
+}
+
+.isnad-canvas .react-flow__controls-button:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, var(--surface));
+}
+
+.isnad-canvas .react-flow__minimap {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.isnad-canvas .react-flow__edge-path {
+  transition: stroke-width 120ms ease;
+}
+
+.isnad-canvas .react-flow__edge:hover .react-flow__edge-path {
+  stroke-width: 5;
+}
+
+.isnad-canvas .react-flow__node:focus-visible {
+  outline: 2px solid #b45309;
+  outline-offset: 3px;
 }
