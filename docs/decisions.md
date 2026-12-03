@@ -104,12 +104,18 @@ matn and for every record where the Prophet is mentioned again inside the matn.
 The measured gap is in D14.
 
 ### D14 — Rules alone do not clear the M2 gate; the LLM queue is the designed remedy
-`eval:split` on gold-50: boundary accuracy **0.54** (27/50), word P 0.944 /
-R 0.740. `eval:chain`: link P 0.844 / R 0.702 / F1 **0.766**, term accuracy
-0.936, kind-per-record 0.80, position-0 0.76, verbatim violations 0.
+Measured on the committed rules pipeline (commit `9ecbca3`) against gold-50:
+
+- `eval:split` — boundary accuracy **0.40** (20/50), word P 0.515 / R 0.614,
+  mean offset 27.7 words.
+- `eval:chain` — link P 0.578 / R 0.723 / F1 **0.643** (240/332 gold links),
+  term accuracy 0.933, kind-per-record 0.80, position-0 0.76, verbatim
+  violations 0.
 
 Both are below the plan thresholds (0.97 / 0.95), so M2 does **not** close on
-rules output. The failures are structural, not noise:
+rules output. A splitter rewrite that was in flight in the shared working tree
+moved boundary accuracy to ~0.58 while failing the same three structural
+causes, so this is not a tuning gap:
 
 1. the boundary is chosen by marker instead of by the end of the chain, so a
    Prophet mention inside the matn pulls the cut into the matn;
