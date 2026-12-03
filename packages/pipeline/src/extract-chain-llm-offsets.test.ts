@@ -119,3 +119,31 @@ describe('resolveExtraction — v3 offsets', () => {
     expect(resolved.problems).toContain('empty matn');
   });
 });
+
+describe('resolveExtraction — the rules own the boundary (D15)', () => {
+  it('adopts the rules prefix even when the model hint points elsewhere', () => {
+    const rules = {
+      isnadText: source.arabicText.slice(0, source.arabicText.indexOf(' : " إِنَّمَا')),
+      matnText: '—',
+    };
+    // matnText is the sentinel, so the model hint is used…
+    const withSentinel = resolveExtraction(modelAnswer, source, rules);
+    expect(withSentinel.method).toBe('hint');
+    // …but a real rules matn wins over the model's hint.
+    const composed = resolveExtraction(
+      { ...modelAnswer, matn_start_hint: 'كلام لا وجود له', matn_start_offset: null },
+      source,
+      { isnadText: rules.isnadText, matnText: 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا' },
+    );
+    expect(composed.method).toBe('rules');
+    expect(composed.cut).toBe(source.arabicText.indexOf('إِنَّمَا'));
+    expect(composed.matnText.startsWith('إِنَّمَا')).toBe(true);
+    expect(composed.problems).toEqual([]);
+  });
+
+  it('flags a name the model placed after the rules boundary', () => {
+    const rules = { isnadText: source.arabicText.slice(0, source.arabicText.indexOf('قَالَ : حَدَّثَنَا يَحْيَى')), matnText: '—' };
+    const composed = resolveExtraction(modelAnswer, source, { ...rules, matnText: 'قَالَ : حَدَّثَنَا يَحْيَى بْنُ سَعِيدٍ' });
+    expect(composed.problems.some((problem) => problem.startsWith('name after the boundary'))).toBe(true);
+  });
+});

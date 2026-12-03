@@ -13,6 +13,7 @@ import {
   SplitResultSchema,
 } from '@isnad/shared';
 
+import { trimVerbatim } from './lib/arabic';
 import { resolveBoundary } from './lib/boundary';
 import { readJsonl } from './lib/io';
 import { outDir, paths } from './lib/paths';
@@ -35,7 +36,8 @@ import {
   nameRetryInstruction,
   type RawExtractionOffsets,
 } from './lib/llm-offsets';
-import { resolveNameInIsnad } from './lib/snap';
+import { locateFragment, resolveNameInIsnad } from './lib/snap';
+import { structuralRange, trimHandoverPrefix } from './lib/structural';
 
 /**
  * Chain extraction v3 — the model points, the code cuts.
@@ -65,6 +67,8 @@ export interface ExtractOffsetsOptions {
   ledgerPath?: string;
   failuresPath?: string;
   only?: 'flagged' | 'all';
+  /** Take the boundary from the rules split row instead of the model (default true). */
+  adoptSplit?: boolean;
   limit?: number;
   batchSize?: number;
   concurrency?: number;
@@ -103,6 +107,9 @@ export interface ResolvedLink {
   transmissionTerm: string | null;
   /** True when the name was not found in the isnad and is kept unchanged. */
   unresolved: boolean;
+  /** Offsets of the resolved name inside `isnadText` (null when unresolved). */
+  start: number | null;
+  end: number | null;
 }
 
 export interface ResolvedChain {
@@ -126,23 +133,38 @@ export interface ResolvedExtraction {
  * Turns a model answer into source slices. Pure: no IO, so the gold harness can
  * call it on a cached answer without paying twice.
  */
-export function resolveExtraction(raw: RawExtractionOffsets, source: RawHadith): ResolvedExtraction {
+/** First index at or after `index` that is a letter, skipping separators. */
+function skipToContent(text: string, index: number): number {
+  let cursor = index;
+  while (cursor < text.length && !/[\u0621-\u064a]/.test(text[cursor] as string)) cursor += 1;
+  return cursor;
+}
+
+export interface RulesBoundary {
+  isnadText: string;
+  matnText: string;
+}
+
+export function resolveExtraction(
+  raw: RawExtractionOffsets,
+  source: RawHadith,
+  rules?: RulesBoundary | null,
+): ResolvedExtraction {
   const problems: string[] = [];
   const missingNames: string[] = [];
-  const confidence = typeof raw.confidence === 'number' && raw.confidence >= 0 && raw.confidence <= 1 ? raw.confidence : 0.5;
+  const confidence =
+    typeof raw.confidence === 'number' && raw.confidence >= 0 && raw.confidence <= 1 ? raw.confidence : 0.5;
   if (typeof raw.confidence !== 'number') problems.push('confidence missing');
 
-  const boundary = resolveBoundary(source.arabicText, {
-    hint: raw.matn_start_hint ?? null,
-    offset: raw.matn_start_offset ?? null,
-  });
-  problems.push(...boundary.problems);
-  const isnadText = boundary.isnadText;
-
+  const text = source.arabicText;
   const rawChains = Array.isArray(raw.chains) ? raw.chains : [];
   if (rawChains.length === 0) problems.push('no chains');
 
+  // Names are located in the WHOLE source first: a chain is evidence about where
+  // the isnad ends, so it must not depend on a boundary the model may have got
+  // wrong (D13 — the cut is read off the last narrator).
   const chains: ResolvedChain[] = [];
+  const ends: number[] = [];
   for (const [chainIndex, chain] of rawChains.entries()) {
     if (!KIND_VALUES.has(chain.kind as ChainKind)) problems.push(`chain ${chainIndex}: bad kind ${chain.kind}`);
     const links: ResolvedLink[] = [];
@@ -154,13 +176,16 @@ export function resolveExtraction(raw: RawExtractionOffsets, source: RawHadith):
         problems.push(`chain ${chainIndex} link ${linkIndex}: empty raw_name`);
         continue;
       }
-      const hit = resolveNameInIsnad(isnadText, name, Math.max(0, cursor - 1));
+      const hit = resolveNameInIsnad(text, name, Math.max(0, cursor - 1));
       if (hit) {
         cursor = hit.end;
+        ends.push(hit.end);
         links.push({
           rawName: hit.rawName,
           transmissionTerm: link.transmission_term ? normalizeSpace(link.transmission_term) : null,
           unresolved: false,
+          start: hit.start,
+          end: hit.end,
         });
         if (looksLikeProphet(hit.rawName)) problems.push(`chain ${chainIndex} link ${linkIndex}: prophet is not a link`);
         continue;
@@ -170,6 +195,8 @@ export function resolveExtraction(raw: RawExtractionOffsets, source: RawHadith):
         rawName: name,
         transmissionTerm: link.transmission_term ? normalizeSpace(link.transmission_term) : null,
         unresolved: true,
+        start: null,
+        end: null,
       });
       missingNames.push(name);
       problems.push(`chain ${chainIndex} link ${linkIndex}: name not found verbatim: ${name}`);
@@ -177,11 +204,63 @@ export function resolveExtraction(raw: RawExtractionOffsets, source: RawHadith):
     chains.push({ kind: chain.kind as ChainKind, links });
   }
 
+  // Boundary: the model's hint, clamped into what the chain allows.
+  const hint = resolveBoundary(text, { hint: raw.matn_start_hint ?? null, offset: raw.matn_start_offset ?? null });
+  let cut = hint.cut;
+  let method: string = hint.method;
+
+  // The rules splitter owns the boundary (D15: 0.92 exact on gold-50 against
+  // 0.58–0.74 for the model). The model is here for the chains, so its own cut
+  // is used only when the rules row is missing or is the `—` sentinel.
+  if (rules && rules.matnText !== '—' && rules.matnText.trim().length > 0) {
+    // The rules isnad is a trimmed prefix of the source, so its end IS the cut —
+    // no text search, no repeated-phrase ambiguity. Only fall back to locating
+    // the rules matn when the prefix assumption does not hold.
+    const prefix = rules.isnadText;
+    if (prefix.length > 0 && text.startsWith(prefix)) {
+      cut = skipToContent(text, prefix.length);
+      method = 'rules';
+    } else {
+      const located = locateFragment(text, rules.matnText, { minCoverage: 0.6 });
+      if (located) {
+        cut = located.start;
+        method = 'rules';
+      }
+    }
+  }
+
+  if (method !== 'rules' && (hint.method === 'none' || cut <= 0)) {
+    // No usable hint (the model answered "no matn" or pointed at the start): the
+    // chains are the remaining evidence, so cut after the last narrator and any
+    // handover clause (D13). The structural cut is deliberately NOT used to
+    // clamp a present hint — measured on gold-50 it is systematically early,
+    // because a model chain often stops at the Companion.
+    const structural = structuralRange(text, ends);
+    if (structural) {
+      cut = structural.max;
+      method = 'structural';
+    }
+  }
+  cut = trimHandoverPrefix(text, cut);
+  if (cut <= 0) problems.push('empty isnad');
+  if (cut >= text.length) problems.push('empty matn');
+
+  const isnadText = trimVerbatim(text.slice(0, cut));
+  const matnText = trimVerbatim(text.slice(cut));
+
+  for (const chain of chains) {
+    for (const link of chain.links) {
+      if (typeof link.end === 'number' && link.end > cut) {
+        problems.push(`name after the boundary: ${link.rawName}`);
+      }
+    }
+  }
+
   return {
     isnadText,
-    matnText: boundary.matnText,
-    cut: boundary.cut,
-    method: boundary.method,
+    matnText,
+    cut,
+    method,
     chains,
     confidence,
     notes: raw.notes ? normalizeSpace(raw.notes) : null,
@@ -256,14 +335,14 @@ async function loadSources(inputPath: string): Promise<RawHadith[]> {
   });
 }
 
-async function loadFlaggedIds(splitPath: string): Promise<Set<string>> {
+async function loadSplitRows(splitPath: string): Promise<Map<string, SplitResult>> {
   const rows = await readJsonl<unknown>(splitPath);
-  const flagged = new Set<string>();
+  const map = new Map<string, SplitResult>();
   for (const row of rows) {
     const parsed = SplitResultSchema.safeParse(row);
-    if (parsed.success && parsed.data.needsReview) flagged.add(parsed.data.hadithId);
+    if (parsed.success) map.set(parsed.data.hadithId, parsed.data);
   }
-  return flagged;
+  return map;
 }
 
 async function readDoneIds(outputPath: string): Promise<Set<string>> {
@@ -320,10 +399,11 @@ export async function extractChainOffsets(options: ExtractOffsetsOptions = {}): 
   const startedAt = Date.now();
 
   const sources = await loadSources(options.inputPath ?? paths.corpus);
+  const splitRows = await loadSplitRows(options.splitPath ?? paths.splitCorpus);
   const flagged =
     options.only === 'all'
       ? new Set(sources.map((source) => source.id))
-      : await loadFlaggedIds(options.splitPath ?? paths.splitCorpus);
+      : new Set([...splitRows.values()].filter((row) => row.needsReview).map((row) => row.hadithId));
   const done = await readDoneIds(outputPath);
 
   const pending = sources.filter((source) => flagged.has(source.id) && !done.has(source.id));
@@ -383,8 +463,13 @@ export async function extractChainOffsets(options: ExtractOffsetsOptions = {}): 
     await appendFile(failuresPath, `${JSON.stringify({ hadithId: source.id, reason })}\n`, 'utf8');
   };
 
+  // Only adopt a rules boundary when the caller actually named a split file:
+  // adopting the corpus split by default would grade gold records against the
+  // corpus splitter's cut.
+  const adoptSplit = options.adoptSplit ?? options.splitPath !== undefined;
   const accept = async (raw: RawExtractionOffsets, source: RawHadith): Promise<ResolvedExtraction> => {
-    const resolved = resolveExtraction(raw, source);
+    const rules = adoptSplit ? (splitRows.get(source.id) ?? null) : null;
+    const resolved = resolveExtraction(raw, source, rules);
     await persist(toRecords(resolved, source), toSplitRow(resolved, source));
     summary.extracted += 1;
     summary.boundaryMethods[resolved.method] = (summary.boundaryMethods[resolved.method] ?? 0) + 1;
