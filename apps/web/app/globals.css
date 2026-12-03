@@ -1,0 +1,31 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --font-arabic: 'Noto Naskh Arabic', 'Amiri', 'Segoe UI', sans-serif;
+}
+
+:root {
+  --background: #faf7f0;
+  --foreground: #1b1a17;
+  --muted: #6b665c;
+  --border: #e2dccd;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #14130f;
+    --foreground: #f2ede1;
+    --muted: #a49c8b;
+    --border: #302c24;
+  }
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-arabic);
+}
