@@ -2,12 +2,12 @@
 
 import { type MatnSummary } from '@isnad/shared';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { matchesQuery } from '../lib/arabic-search';
 
 type Book = 'all' | 'bukhari' | 'muslim';
-type SortKey = 'cluster' | 'paths' | 'title' | 'number';
+type SortKey = 'cluster' | 'paths_desc' | 'paths_asc' | 'title' | 'number';
 
 const BOOK_LABELS: Record<Book, string> = {
   all: 'الكل',
@@ -17,7 +17,8 @@ const BOOK_LABELS: Record<Book, string> = {
 
 const SORT_LABELS: Record<SortKey, string> = {
   cluster: 'ترتيب المجموعات',
-  paths: 'الأكثر طرقًا',
+  paths_desc: 'عدد الطرق: الأكثر أولًا',
+  paths_asc: 'عدد الطرق: الأقل أولًا',
   title: 'أبجديًا بالعنوان',
   number: 'رقم الحديث',
 };
@@ -31,6 +32,37 @@ export function MatnBrowser({ matns }: { matns: MatnSummary[] }) {
   const [query, setQuery] = useState('');
   const [book, setBook] = useState<Book>('all');
   const [sort, setSort] = useState<SortKey>('cluster');
+  const [limit, setLimit] = useState(40);
+  const [restored, setRestored] = useState(false);
+
+  // a new query, filter or sort starts the window over
+  useEffect(() => setLimit(40), [query, book, sort]);
+
+  // restore the last browse state (search, book, sort) after a round-trip to a matn page
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem('isnad:browse') ?? '{}') as {
+        q?: string;
+        book?: Book;
+        sort?: SortKey;
+      };
+      if (saved.sort && saved.sort in SORT_LABELS) setSort(saved.sort);
+      if (saved.book && saved.book in BOOK_LABELS) setBook(saved.book);
+      if (typeof saved.q === 'string') setQuery(saved.q);
+    } catch {
+      /* private mode / disabled storage — the defaults are fine */
+    }
+    setRestored(true);
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      window.localStorage.setItem('isnad:browse', JSON.stringify({ q: query, book, sort }));
+    } catch {
+      /* ignore quota/private-mode failures */
+    }
+  }, [query, book, sort, restored]);
 
   const visible = useMemo(() => {
     const filtered = matns.filter((matn) => {
@@ -41,8 +73,11 @@ export function MatnBrowser({ matns }: { matns: MatnSummary[] }) {
 
     const sorted = [...filtered];
     switch (sort) {
-      case 'paths':
+      case 'paths_desc':
         sorted.sort((a, b) => b.pathsCount - a.pathsCount || a.clusterId - b.clusterId);
+        break;
+      case 'paths_asc':
+        sorted.sort((a, b) => a.pathsCount - b.pathsCount || a.clusterId - b.clusterId);
         break;
       case 'title':
         sorted.sort((a, b) => a.title.localeCompare(b.title, 'ar'));
@@ -114,7 +149,7 @@ export function MatnBrowser({ matns }: { matns: MatnSummary[] }) {
         </p>
       ) : (
         <ul className="space-y-3">
-          {visible.map((matn) => (
+          {visible.slice(0, limit).map((matn) => (
             <li
               key={matn.clusterId}
               className="rounded-2xl border border-border bg-surface p-5 transition hover:border-amber-600/50"
@@ -136,6 +171,18 @@ export function MatnBrowser({ matns }: { matns: MatnSummary[] }) {
           ))}
         </ul>
       )}
+
+      {visible.length > limit ? (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => setLimit((current) => current + 40)}
+            className="rounded-full border border-border px-4 py-2 text-sm text-muted transition hover:border-amber-600/50"
+          >
+            عرض 40 متنًا إضافيًا (متاح {visible.length - limit})
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }
