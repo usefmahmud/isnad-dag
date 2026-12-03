@@ -8,7 +8,7 @@ import { FILLER_SURFACES, LINK_SURFACES, SAMA_SURFACES } from '@isnad/shared';
  * matn, or keeps the whole reporting frame out of the isnad. Prose cannot carry
  * that distinction; a handful of worked examples of exactly those shapes can.
  *
- * The convention itself, as the gold set applies it (decisions.md D13):
+ * The convention itself, as the gold set applies it (decisions.md D15):
  *
  * - the isnad ends after the last narrator's slot, trailing honorific included;
  * - after that slot the isnad absorbs the *reporting frame*: «قال / يقول /

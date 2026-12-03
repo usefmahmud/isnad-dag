@@ -109,7 +109,7 @@ describe('splitHadith', () => {
     expect(result.needsReview).toBe(true);
   });
 
-  // —— D13 boundary convention: the isnad ends at the chain, not at a marker ——
+  // —— D15 boundary convention: the isnad ends at the chain, not at a marker ——
   // Every string below is a verbatim Bukhari/Muslim record from gold-50, so the
   // tests measure the convention and not a regex written to fit itself.
 

@@ -11,7 +11,9 @@ paths pass through him.
 > or weak. Any uncertain link is flagged in the UI and never resolved silently.
 
 See [PLAN.md](PLAN.md) for the full phased plan, `docs/definitions.md` and
-`docs/decisions.md` for the vocabulary and the log, and
+`docs/decisions.md` for the vocabulary and the log,
+[docs/test-plan-m3-m4.md](docs/test-plan-m3-m4.md) for the measurement contract
+that M3 and M4 are gated on, and
 [docs/m1-slice.md](docs/m1-slice.md) for the 20-hadith slice this repo currently
 renders.
 

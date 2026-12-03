@@ -72,3 +72,148 @@ compiler and climbs, the graph starts at the Prophet and descends.
 The same narrator is **one node** however many paths pass through him. If a
 cycle appears, the cause is almost always an entity-resolution error, not real
 history: record it as a data error and stop.
+
+---
+
+# Binding definitions for M3 and M4
+
+These definitions are normative. Tickets cite them by id (`DEF-01` …), and an
+acceptance criterion that uses one of these words means *exactly* what is
+written here — not the reading a developer finds convenient. If a definition has
+to change, it changes here first, in a commit, and the tickets that cite it are
+updated in the same change.
+
+## DEF-01 — Narrator identity (هوية الراوي)
+A narrator identity is **one historical person**, represented by one
+`narrator_id`. A name string — `raw_name`, alias, kunya, nisba, laqab — is
+*evidence about* an identity; it is never the identity itself. Two strings denote
+the same narrator only when the resolver says so with a recorded
+`decision_method` and a confidence.
+
+Rules:
+- Every merge or split is appended to `narrator_merge_log` as
+  `{op: merge|split, from_ids[], to_id, method, confidence, actor, timestamp_h,
+  reason}`. A change to identity without a log row is a bug, not a shortcut.
+- The log is append-only and replayable: the registry must be reconstructible
+  from the ingestion output plus the log.
+- A merge is reversible from the log alone. Any merge that cannot be reversed is
+  illegal.
+- `narrator_id` is stable across runs. Ids are never recycled or renumbered.
+
+*Measured:* count(`narrator_merge_log` rows) == count(merge/split operations in
+the run manifest); 0 `narrator_id`s referenced by a link that are absent from the
+registry.
+
+## DEF-02 — Tabaqa (الطبقة)
+The generation layer a narrator belongs to, taken **from the rijal source entry**
+(Taqrib al-Tahdhib), never inferred from a chain position. Numbering follows the
+source: tabaqa 1 = the Companions, higher numbers = later generations.
+
+- Where the source is silent, `tabaqa` is `null`. The constraint filter then
+  records `tabaqa_unknown` and does not invent a value.
+- Plausibility rule used by the filter (`M3-05`): a teacher's tabaqa number must
+  be `<=` the student's, and a Companion (`is_companion = true`, tabaqa 1) can
+  never be the student of a non-Companion.
+- `is_companion` is read from the source, not derived from tabaqa alone; the two
+  are cross-checked and any disagreement is reported, not silently fixed.
+
+## DEF-03 — needs_review (مراجعة بشرية مطلوبة)
+A decision the pipeline **refuses to make**. It is a hard state, not a hint:
+
+```
+needs_review = true  <=>  at least one of:
+  (a) confidence < 0.90                       (AUTO-ACCEPT_BAND)
+  (b) top two candidates within 0.05 of each other
+  (c) a constraint in DEF-02 contradicts every candidate
+  (d) no candidate was generated              (reason = no_candidate)
+  (e) rules and LLM tiers disagree            (reason = llm_disagreement)
+```
+
+A `needs_review` link must carry: `reason` from the closed enum
+`{low_confidence, ambiguous_candidates, constraint_conflict, no_candidate,
+llm_disagreement}`, a non-empty `candidates[]` except for `no_candidate`, and a
+stable `review_id`.
+
+Obligations:
+- **0** rows may satisfy `confidence < 0.90 AND needs_review = false`. This is an
+  assertion in the linker stage, not a report line.
+- Consumers (API, UI) must render the flag; `eval` must count it. A flagged link
+  that is invisible to the reader is a defect.
+- `needs_review` is never cleared by the pipeline itself — only by a review
+  decision, which is logged like a merge (DEF-01).
+- The auto-accept band is `confidence >= 0.90`. This supersedes the `0.80` band
+  written in PLAN.md §5 M3 and in the first draft of `#17`.
+
+## DEF-04 — Similarity levels: identical / near / variant
+Similarity is computed on the **matn only**, on normalization keys, and it never
+mutates display text. The three classes are ordered and mutually exclusive —
+every compared pair receives exactly one:
+
+| class | test | meaning |
+|---|---|---|
+| **identical** | `normalizeMatnKey(a) == normalizeMatnKey(b)` | character-equal on the key: tashkeel, tatweel, punctuation removed, whitespace collapsed, alif/ya/ta-marbuta unified, digits normalized. Same text, any isnad. |
+| **near** | not identical **and** token-multiset Jaccard `>= 0.90` **and** normalized character edit distance `<= 0.15` | same wording: a dropped connective, an added honorific, a clitic or spelling variance. |
+| **variant** | token Jaccard `< 0.90` **and** matn embedding cosine `>= τ` | same event in different words, same Companion. `τ` is the fitted cluster threshold (`M4-03`), recorded in the run manifest. |
+
+Anything below `variant` is **not the same matn**: separate cluster, optionally
+connected by a `shahid` relation (D3). A pair is never described as "similar"
+without naming its class.
+
+*Measured:* on the 100-hadith gold sample the classifier's class agrees with the
+reviewer's class for `>= 95%` of positive pairs; disagreements are listed with
+their cause (threshold / normalization / lang variant / isnad remnant).
+
+## DEF-05 — Madar (مدار الحديث)
+The convergence point of a cluster's paths. Formally, for a cluster `C`:
+
+```
+madar(C) = { n : paths_through(n) == path_count(C) }  minus  {Prophet, Companion, compiler}
+          , and empty when path_count(C) == 1
+```
+
+Every member of `madar(C)` is marked `isMadar` in the graph response (consistent
+with D10: out-degree `>= 2` once the Prophet is excluded). `madar_primary` is the
+member with the largest out-degree; ties break to the node **closest to the
+Companion**. A cluster with `path_count == 1` has no madar and the API says so
+explicitly rather than returning a convenient node.
+
+*Measured:* for every golden cluster, `madar(C)` recomputed from the rendered
+graph equals `madar(C)` recomputed from `chains-linked.jsonl` — node-set equality,
+not size equality.
+
+## DEF-06 — Tarīq / path (طريق)
+One ordered narrator series from the Prophet ﷺ to the compiler, self-contained:
+no shared tail is referenced, the shared part is repeated in every branch (this is
+what makes tahwil (`ح`) produce N paths rather than N fragments).
+
+- `path_count(cluster)` counts **distinct ordered `narrator_id` sequences**.
+- Two chains that differ only in `raw_name` spelling but resolve to the same id
+  sequence are **one** path; both raw forms are kept on it.
+- A path containing an unresolved link is still a path: it is counted, and it is
+  flagged (`needs_review`) — never dropped and never silently repaired.
+- `matched`/`mutabi'` is not a path kind; it is a merge in the DAG, i.e. two
+  paths that meet at a shared narrator.
+
+## DEF-07 — Cluster counts (طرق · كتب · أرقام)
+For every M4 cluster, three counts are computed and stored, never estimated:
+
+| field | definition | assertion |
+|---|---|---|
+| `path_count` | DEF-06 over all members | equals the graph node/edge recomputation |
+| `book_count` | distinct books among members (`bukhari`, `muslim`) | `1 <= book_count <= 2` |
+| `number_count` | distinct `(book, ref_number)` pairs among members | `== member_count`; a mismatch is a data bug to report, not to round |
+
+Each count ships with the ids it was computed from, so a reviewer can recount by
+hand. `number_count` never counts `source_number` — that field belongs to the
+dataset, not the reference (see D2).
+
+## DEF-08 — Coverage of narrator slots (تغطية حلقات الرواة)
+`coverage = auto_accepted_links / total_links`, measured over the full corpus of
+both books, where `auto_accepted` means `narrator_id != null AND confidence >=
+0.90 AND needs_review = false`.
+
+- `needs_review` links are **not** counted as resolved. Coverage that mixes them
+  in is invalid.
+- `no_candidate` links count in the denominator and in neither numerator.
+- The report prints numerator, denominator, the needs_review rate and the
+  per-book split; a percentage without its denominator is not a measurement.

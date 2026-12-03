@@ -24,7 +24,7 @@ import { readJsonlValidated, runStage } from './lib/stage';
  * Rules first, no LLM (decisions.md D1/§M1: M1 is deliberately deterministic).
  *
  * **The boundary is the end of the chain, not the last marker that can be
- * found** (decisions.md D13). The stage walks the narrator slots the segmenter
+ * found** (decisions.md D15). The stage walks the narrator slots the segmenter
  * produces, in text order, and keeps walking while each next slot is *linked*
  * to the previous one — a transmission term in between, a plausible name, and
  * no narrative clause. The chain ends

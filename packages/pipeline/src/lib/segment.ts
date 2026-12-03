@@ -83,7 +83,7 @@ export interface Segment {
   /**
    * The Prophet ﷺ is the graph root, never a narrator row, so he is not in
    * `slots`; his position is kept here because the *splitter* needs to know
-   * exactly where the chain hands over to him (decisions.md D13).
+   * exactly where the chain hands over to him (decisions.md D15).
    */
   prophet: ProphetSlot | null;
   notes: string[];

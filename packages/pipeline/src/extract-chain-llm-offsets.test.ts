@@ -120,7 +120,7 @@ describe('resolveExtraction — v3 offsets', () => {
   });
 });
 
-describe('resolveExtraction — the rules own the boundary (D15)', () => {
+describe('resolveExtraction — the rules own the boundary (D17)', () => {
   it('adopts the rules prefix even when the model hint points elsewhere', () => {
     const rules = {
       isnadText: source.arabicText.slice(0, source.arabicText.indexOf(' : " إِنَّمَا')),

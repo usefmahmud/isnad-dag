@@ -162,7 +162,7 @@ export function resolveExtraction(
 
   // Names are located in the WHOLE source first: a chain is evidence about where
   // the isnad ends, so it must not depend on a boundary the model may have got
-  // wrong (D13 — the cut is read off the last narrator).
+  // wrong (D15 — the cut is read off the last narrator).
   const chains: ResolvedChain[] = [];
   const ends: number[] = [];
   for (const [chainIndex, chain] of rawChains.entries()) {
@@ -209,7 +209,7 @@ export function resolveExtraction(
   let cut = hint.cut;
   let method: string = hint.method;
 
-  // The rules splitter owns the boundary (D15: 0.92 exact on gold-50 against
+  // The rules splitter owns the boundary (D17: 0.92 exact on gold-50 against
   // 0.58–0.74 for the model). The model is here for the chains, so its own cut
   // is used only when the rules row is missing or is the `—` sentinel.
   if (rules && rules.matnText !== '—' && rules.matnText.trim().length > 0) {
@@ -232,7 +232,7 @@ export function resolveExtraction(
   if (method !== 'rules' && (hint.method === 'none' || cut <= 0)) {
     // No usable hint (the model answered "no matn" or pointed at the start): the
     // chains are the remaining evidence, so cut after the last narrator and any
-    // handover clause (D13). The structural cut is deliberately NOT used to
+    // handover clause (D15). The structural cut is deliberately NOT used to
     // clamp a present hint — measured on gold-50 it is systematically early,
     // because a model chain often stops at the Companion.
     const structural = structuralRange(text, ends);

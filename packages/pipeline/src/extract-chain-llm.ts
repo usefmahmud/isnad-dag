@@ -153,8 +153,8 @@ export function noIsnadEntry(
  * use. A narrator the model placed outside it cannot be stored as a verbatim
  * slice *of that isnad* — that is the contract `eval-chain-llm` checks — so the
  * link is dropped and the record is flagged. Dropping is the honest option:
- * keeping the link would ship a chain the isnad contradicts (D4/D13), and
- * widening the boundary to fit the model is the guess D15 rejected.
+ * keeping the link would ship a chain the isnad contradicts (D4/D15), and
+ * widening the boundary to fit the model is the guess D17 rejected.
  */
 export function dropLinksOutsideIsnad(
   raw: RawExtraction,

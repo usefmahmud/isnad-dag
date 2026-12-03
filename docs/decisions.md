@@ -83,7 +83,7 @@ cannot justify. The LLM pass arrives in M2, on top of this baseline.
 
 ## Taken in M2
 
-### D13 — The boundary is the end of the chain (final convention)
+### D15 — The boundary is the end of the chain (final convention)
 `data/gold/gold-50.jsonl` fixes the convention, and `split-isnad` (v9,
 `SPLITTER_VERSION = 9`) now implements exactly it:
 
@@ -114,13 +114,13 @@ collective isnad (`عن الحسن ومحمد`) becomes one chain per named narr
 **Measured on gold-50 with this rule** (`eval:split`, commit that lands v9):
 boundary **exact 0.92 (46/50)**, ±1 word 0.92, word P **1.000**, word R 0.981,
 word F1 **0.990**, mean offset **0.56** words — against 0.40 for the M1 marker
-splitter (D14) and 0.58 for the intermediate rewrite.
+splitter (D16) and 0.58 for the intermediate rewrite.
 
 The four residual rows (`bukhari:65`, `bukhari:160`, `muslim:38`, `muslim:39`)
 are not boundary-rule failures: each one is a gold or print artefact, analysed
-row by row in D18.
+row by row in D20.
 
-### D14 — Rules alone do not clear the M2 gate; the LLM queue is the designed remedy
+### D16 — Rules alone do not clear the M2 gate; the LLM queue is the designed remedy
 Measured on the committed rules pipeline (commit `9ecbca3`) against gold-50:
 
 - `eval:split` — boundary accuracy **0.40** (20/50), word P 0.515 / R 0.614,
@@ -132,7 +132,7 @@ Measured on the committed rules pipeline (commit `9ecbca3`) against gold-50:
 Both are below the plan thresholds (0.97 / 0.95), so M2 does **not** close on
 rules output. A splitter rewrite that was in flight in the shared working tree
 moved boundary accuracy to ~0.58 while failing the same three structural
-causes (the chain-end rewrite in D13 brings it to 0.92), so this is not a
+causes (the chain-end rewrite in D15 brings it to 0.92), so this is not a
 tuning gap:
 
 1. the boundary is chosen by marker instead of by the end of the chain, so a
@@ -146,8 +146,8 @@ The LLM queue exists for the residual tail, not as the first line of defence.
 
 ## Taken in M2 (boundary measurement and numbering)
 
-### D15 — The boundary is rules-only; the LLM loses to it on gold-50
-Supersedes the boundary half of D14 (the marker-first part). The splitter now
+### D17 — The boundary is rules-only; the LLM loses to it on gold-50
+Supersedes the boundary half of D16 (the marker-first part). The splitter now
 walks the narrator slots in text order and ends the chain at the last *linked*
 slot, absorbing only its reporting frame (honorific, `قال/يقول/أنه`, opening
 quote). Marker position no longer decides the cut.
@@ -167,7 +167,7 @@ gold-50 (`records: 50`):
 
 *Decision:* the boundary comes from the rules. The LLM is kept for the chain
 links on the residual review queue, where rules score 0.71 link F1 against 0.97
-for the LLM (D14 measurement, same gold set).
+for the LLM (D16 measurement, same gold set).
 
 *Why:* the two LLM modes fail in opposite directions and neither is noise — v2
 cuts **late** (precision 0.93, recall 0.99: matn words left inside the isnad),
@@ -176,11 +176,11 @@ A boundary is a structural rule the code can state exactly; handing it to the
 model trades a 0.90 for a 0.58–0.74 and buys nothing the rules lack.
 
 *Gate consequence:* 0.92 still sits under the 0.97 acceptance gate, so M2 does
-not close on rules. The residual is 4 records (46/50 exact), and D13 lists why
+not close on rules. The residual is 4 records (46/50 exact), and D15 lists why
 each one is a gold or print artefact rather than a rule gap — they go to human
 review, not to an LLM boundary.
 
-### D16 — Two stored numbers, and Muslim's `arabicnumber` is a *string*
+### D18 — Two stored numbers, and Muslim's `arabicnumber` is a *string*
 `ara-bukhari` carries `arabicnumber` as a number (Fath al-Bari / Zuhair Nasir,
 with repeat labels such as `402.2`). `ara-muslim` carries `arabicnumber` as a
 **string** (`"8.01"`, `"222.02"`): the decimal suffix *is* the repeat marker of
@@ -190,8 +190,8 @@ suffix preserved), `refNumber` (integer part, ordering only) and `sourceNumber`
 (the dataset's own `hadithnumber`). Earlier notes that said the Muslim Arabic
 edition has no `arabicnumber` were wrong; `data-sources.md` is corrected.
 
-### D17 — Superseded: split boundary, Prophet marker first
-*Superseded by D13 (convention) and D15 (measurement). Kept because the M1 tests
+### D19 — Superseded: split boundary, Prophet marker first
+*Superseded by D15 (convention) and D17 (measurement). Kept because the M1 tests
 and the v8 stage manifests still refer to it.*
 `split-isnad` takes the earliest matn-start marker *after the last tahwil
 marker*. When a report never names the Prophet ﷺ («… عن أبي موسى رضي الله عنه
@@ -208,7 +208,7 @@ inside it. `SplitResult.boundary` records which rule fired.
 
 ## Taken in M2 (tolerance metric and the LLM boundary)
 
-### D18 — Two boundary numbers, and the LLM does not replace the rules
+### D20 — Two boundary numbers, and the LLM does not replace the rules
 `eval:split-tolerance` scores every boundary two ways:
 
 - **exact** — the predicted cut is the gold cut;
@@ -272,7 +272,7 @@ number bought by teaching the model which row it is looking at. Escalating to th
 
 ## Taken in M2 (gated LLM sample)
 
-### D19 — The gated 300-record LLM run: chains pass, boundary fails
+### D21 — The gated 300-record LLM run: chains pass, boundary fails
 The owner's gate was measured on a stratified 300-record sample
 (`data/out/sample-300.manifest.json`): 150 from the low-confidence strata
 (`confidence` 0.0 / 0.55 / 0.7 — the records the rules flag), 100 at 0.9, and all
@@ -300,9 +300,9 @@ three links from the matn with it (the `bukhari:4313` and `muslim:1083` records
 where the model read a second sanad printed inside the matn, and `muslim:352`).
 
 The production policy that both measurement sets support is the split of labour
-in D18/D15: **boundary from the rules (0.92 exact, deterministic, free), links
+in D20/D17: **boundary from the rules (0.92 exact, deterministic, free), links
 from the LLM (F1 0.964) on the residual review queue.** A dedicated boundary-only
-prompt (D18, few-shot) reaches 0.88 exact and is the right second opinion for the
+prompt (D20, few-shot) reaches 0.88 exact and is the right second opinion for the
 467 flagged rows, not a replacement.
 
 Cost accounting for this run (two CLI invocations, the first interrupted at the
@@ -316,7 +316,7 @@ whose per-run entries were lost to a concurrent ledger write — are **741 calls
 
 ## Taken in M2 (closing the corpus run)
 
-### D20 — «No chains» is a terminal classification, not a retryable failure
+### D22 — «No chains» is a terminal classification, not a retryable failure
 
 An answer with zero chains was cached like any other answer, and the resume path
 treated a cache hit with no chains as a failure: it wrote a failure line, wrote
@@ -356,6 +356,61 @@ six are **not** counted as coverage in `stats.md` any more. The sixth,
 line «قال أبو عبد الله»; every narrator the model found then fell outside the
 boundary. That is an open splitter defect (`short_isnad`) for the review queue,
 not a model failure, and it is labelled as such in the report.
+
+## Taken for M3 / M4 (owner direction, 2026-12-04)
+
+### D13 — M4 is rules and thresholds only; no LLM
+Matn clustering (`M4`) contains **zero** model calls. Normalization, fingerprints,
+the fitted cosine threshold, agglomerative/HDBSCAN clustering, the representative
+(medoid) and the `shahid` builder are all deterministic code over stored vectors.
+
+*Why:* a cluster boundary is an assertion about the text that a reader will see
+and that an auditor must be able to reproduce. An LLM makes the same input produce
+different clusters on different days, cannot be diffed, and invites exactly the
+kind of "this one feels close" judgment D7 forbids. Embeddings are allowed — they
+are a fixed function of the text, versioned and cached; the *decision* over them
+is arithmetic.
+
+*Consequences, and how they are enforced:*
+- `packages/pipeline` M4 stages import no LLM client; the run manifest contains
+  `llm_calls: 0` for every M4 stage, asserted in CI.
+- Tuning is by measurement (precision/recall on the gold sample), not by prompt.
+- An LLM is admitted only in M3 tier 3 (D14), where its output is a *candidate
+  with a reason*, and only ever below the auto-accept band.
+
+*Reversible:* yes — but only with a new decision entry and a new measurement,
+never as an implementation detail.
+
+### D14 — Three-tier matching in M3, with a hard auto-accept band
+Every chain link is resolved through three tiers, in order, each one narrowing the
+set and none of them allowed to skip ahead:
+
+1. **Tier 1 — exact index.** `normalizeNameKey(raw_name)` looked up in the alias
+   index (`M3-03`). A single hit at full identity (canonical name or a known
+   alias form) is accepted with `decision_method: exact`. No fuzziness here: an
+   exact tier that fuzzes is not an exact tier.
+2. **Tier 2 — constrained candidates.** Bounded fuzzy candidates (`M3-04`,
+   edit distance `<= 2` plus token-set match, cap 100) filtered by the shaykh
+   graph and by tabaqa/death plausibility (`M3-05`, DEF-02). Survivors are scored.
+   A single surviving candidate above the band is accepted with
+   `decision_method: constraint`. Several survivors go to tier 3.
+3. **Tier 3 — LLM disambiguation.** Only for the survivors, only with context
+   (neighbouring resolved narrators + dates), only through the team router (D5),
+   and only to produce an ordered candidate list **with a written reason**. Its
+   output cannot raise confidence above the arithmetic ceiling computed in tier 2.
+   Agreement between tiers is not confirmation; disagreement is `needs_review`
+   with reason `llm_disagreement`.
+
+The band (DEF-03): `confidence >= 0.90` → auto-accept. `confidence < 0.90` →
+`needs_review = true` with a reason from the closed enum, and the link is shown
+flagged, never hidden and never guessed. This replaces the `0.80` figure in
+PLAN.md §5 M3 and the first draft of `#17`.
+
+*Why this order:* the cheap, auditable tiers take everything they can prove, so
+the expensive and least reproducible tier (3) only sees a small residue and can
+never contaminate a decision the rules already settled. It also means the linker
+still runs, end to end, with the LLM disabled — which is the only way tier 2's
+contribution can ever be measured.
 
 ## Open — owner input required
 

@@ -3,7 +3,7 @@ import { FILLER_SURFACES, LINK_SURFACES, SAMA_SURFACES, termLookupKey } from '@i
 /**
  * Structural boundary: where the isnad ends, read off the narrator chain.
  *
- * D13 fixes the convention — the isnad ends after the last narrator slot, with
+ * D15 fixes the convention — the isnad ends after the last narrator slot, with
  * its trailing honorific, and a handover clause («قال رسول الله ﷺ … يقول»)
  * belongs to the isnad. Asking the model for that cut is where the gold-set
  * boundary errors come from: the model quotes a plausible cut, but its judgment
@@ -198,7 +198,7 @@ export function structuralRange(text: string, linkEnds: readonly number[]): Stru
 /**
  * Moves a cut that landed *before* a handover clause to the clause's end.
  *
- * Models sometimes start the matn on «أن رسول الله ﷺ كان…» — but per D13 the
+ * Models sometimes start the matn on «أن رسول الله ﷺ كان…» — but per D15 the
  * handover belongs to the isnad and the matn starts with what the Prophet said
  * or did. Only a run that actually names the Prophet is trimmed, so a matn that
  * genuinely opens with «قال» or «أن الحارث بن هشام سأل…» is left alone.

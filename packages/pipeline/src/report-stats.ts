@@ -165,13 +165,13 @@ async function main(): Promise<void> {
 | position-0 accuracy | ${String(chainEval?.['positionZeroAccuracy'] ?? '—')} | — | — |
 | verbatim violations | ${String(chainEval?.['verbatimViolations'] ?? '—')} | 0 | ${chainEval?.['verbatimViolations'] === 0 ? '✅' : '—'} |
 
-**الحكم:** ${splitPassed && chainPassed ? 'المرحلتان فوق الحد' : 'القواعد وحدها **تحت الحد** — البوابة والاتفاقية في «docs/decisions.md» D13/D18، وقياس الـ LLM على عيّنة 300 في D19.'}
+**الحكم:** ${splitPassed && chainPassed ? 'المرحلتان فوق الحد' : 'القواعد وحدها **تحت الحد** — البوابة والاتفاقية في «docs/decisions.md» D15/D20، وقياس الـ LLM على عيّنة 300 في D21.'}
 
 ## 5. حدود معروفة
 
 - **بدون M3 لا يوجد ربط رواة:** كل \`rawName\` لفظي كما ورد (D4)، ولا \`narrators\` ids.
 - **mursal غير محسوم:** 0 سلسلة \`mursal\` مؤكدة؛ الحالات المرشحة معلَّمة في \`notes\` فقط (تحتاج قاعدة الرجال).
-- **الـ LLM:** مُقاس على عيّنة 300 حديث (D19، \`docs/eval-llm-300.json\`): سلاسل
+- **الـ LLM:** مُقاس على عيّنة 300 حديث (D21، \`docs/eval-llm-300.json\`): سلاسل
   F1 **0.964** فوق الحد، لكن الحدّ (boundary) **0.68** تحت البوابة — فالقرار أن
   الحدّ يبقى للقواعد والسلاسل للـ LLM على طابور المراجعة.
 - **gold-50** مُعلَّم آلياً/يدوياً بواسطة Omar ولم يراجعه مختص بعد (Q3).
@@ -190,7 +190,7 @@ async function main(): Promise<void> {
 | مرسل (mursal) | ⚠️ مرشّحات فقط | 0 مؤكد |
 | ربط الرواة (M3) | ⛔ خارج M2 | — |
 | تجميع المتون (M4) | ⛔ خارج M2 | — |
-| LLM fallback | ⚠️ مُقاس على 300 (D19) | ${totalFlagged + totalChainsFlagged} صف في الطابور |
+| LLM fallback | ⚠️ مُقاس على 300 (D21) | ${totalFlagged + totalChainsFlagged} صف في الطابور |
 
 ## كيف يُعاد التوليد
 
