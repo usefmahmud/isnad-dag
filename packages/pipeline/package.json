@@ -17,6 +17,7 @@
     "extract:llm": "tsx src/extract-chain-llm.ts",
     "eval:stats": "tsx src/eval-stats.ts",
     "report:stats": "tsx src/report-stats.ts",
+    "report:production": "tsx src/report-production.ts",
     "extract-corpus": "tsx src/extract-corpus.ts",
     "split-corpus": "tsx src/split-isnad.ts --corpus",
     "all": "tsx src/build-all.ts",

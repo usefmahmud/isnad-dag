@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RawHadith } from '@isnad/shared';
 
-import { looksLikeProphet, normalizeSpace, validateExtraction } from './extract-chain-llm';
+import { dropLinksOutsideIsnad, looksLikeProphet, normalizeSpace, validateExtraction } from './extract-chain-llm';
 import type { RawExtraction } from './lib/llm';
 
 const source: RawHadith = {
@@ -32,6 +32,35 @@ const good: RawExtraction = {
   confidence: 0.9,
   notes: null,
 };
+
+describe('dropLinksOutsideIsnad', () => {
+  it('keeps the links the rules isnad contains and reports the rest', () => {
+    const isnad = 'حَدَّثَنَا الْحُمَيْدِيُّ عَبْدُ اللَّهِ بْنُ الزُّبَيْرِ ، قَالَ : حَدَّثَنَا سُفْيَانُ';
+    const { extraction, dropped } = dropLinksOutsideIsnad(good, isnad);
+    expect(dropped).toEqual([]);
+    expect(extraction.chains[0]!.links).toHaveLength(2);
+  });
+
+  it('drops a narrator the boundary cut off, and flags the chain', () => {
+    const shortIsnad = 'حَدَّثَنَا الْحُمَيْدِيُّ عَبْدُ اللَّهِ بْنُ الزُّبَيْرِ';
+    const { extraction, dropped } = dropLinksOutsideIsnad(good, shortIsnad);
+    expect(dropped).toEqual(['سُفْيَانُ']);
+    expect(extraction.chains[0]!.links.map((link) => link.raw_name)).toEqual([
+      'الْحُمَيْدِيُّ عَبْدُ اللَّهِ بْنُ الزُّبَيْرِ',
+    ]);
+  });
+
+  it('matches without diacritics, so a case ending is not a reason to drop', () => {
+    const isnad = 'حَدَّثَنَا الحميدي عبد الله بن الزبير ، قال : حدثنا سفيان';
+    expect(dropLinksOutsideIsnad(good, isnad).dropped).toEqual([]);
+  });
+
+  it('returns no chain when every link falls outside the boundary', () => {
+    const { extraction, dropped } = dropLinksOutsideIsnad(good, 'حَدَّثَنَا');
+    expect(dropped).toHaveLength(2);
+    expect(extraction.chains).toHaveLength(0);
+  });
+});
 
 describe('validateExtraction', () => {
   it('accepts a verbatim answer', () => {

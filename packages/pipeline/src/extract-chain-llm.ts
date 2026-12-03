@@ -596,6 +596,38 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
 
   const acceptedIds = new Set<string>();
 
+  /**
+   * One batch, with truncation recovery. A batch of eight long hadiths can
+   * exceed `max_tokens` and come back as JSON cut in half; one bad record then
+   * costs the other seven. Halving re-asks only the half that broke, so the
+   * loss is bounded by the single item that overflows.
+   */
+  const callBatch = async (items: readonly LlmItem[]): Promise<RawExtraction[] | null> => {
+    try {
+      const answer = await callWithRetry(config!, [...items]);
+      runCalls += 1;
+      summary.calls += 1;
+      runUsage.inputTokens += answer.usage.inputTokens;
+      runUsage.outputTokens += answer.usage.outputTokens;
+      runUsage.reasoningTokens += answer.usage.reasoningTokens;
+      runUsage.costUsd += answer.usage.costUsd;
+      runUsage.billedUsd += answer.usage.billedUsd ?? 0;
+      return answer.extractions;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const truncated = /not JSON|non-JSON|no results array|empty model content/i.test(message);
+      if (items.length > 1 && truncated) {
+        const mid = Math.ceil(items.length / 2);
+        const left = await callBatch(items.slice(0, mid));
+        const right = await callBatch(items.slice(mid));
+        if (left === null && right === null) return null;
+        return [...(left ?? []), ...(right ?? [])];
+      }
+      console.error(`[batch] ${items.length} item(s) failed: ${message.slice(0, 200)}`);
+      return null;
+    }
+  };
+
   const handle = async (items: Pending[]): Promise<void> => {
     // Serve cache hits first; only the misses travel in the HTTP batch.
     const misses: Pending[] = [];
@@ -630,29 +662,18 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
       return;
     }
 
-    let answer;
-    try {
-      answer = await callWithRetry(config, llmItems);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+    const extractions = await callBatch(llmItems);
+    if (extractions === null) {
       for (const item of misses) {
         runFailures += 1;
         summary.failed += 1;
-        await fail(item.source, `batch call failed: ${reason}`);
+        await fail(item.source, 'batch call failed');
       }
       return;
     }
 
-    runCalls += 1;
-    summary.calls += 1;
-    runUsage.inputTokens += answer.usage.inputTokens;
-    runUsage.outputTokens += answer.usage.outputTokens;
-    runUsage.reasoningTokens += answer.usage.reasoningTokens;
-    runUsage.costUsd += answer.usage.costUsd;
-    runUsage.billedUsd += answer.usage.billedUsd ?? 0;
-
     const byId = new Map<string, RawExtraction>();
-    for (const extraction of answer.extractions) byId.set(String(extraction.ref_number), extraction);
+    for (const extraction of extractions) byId.set(String(extraction.ref_number), extraction);
 
     for (const item of misses) {
       let extraction = byId.get(item.source.id) ?? null;
@@ -660,7 +681,15 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
         ? validateExtraction(extraction, item.source, item.source.id, item.isnad)
         : ['missing from batch answer'];
 
-      if (!extraction || problems.length > 0) {
+      // A solo retry buys a better answer only when the *answer* is broken
+      // (missing, unparseable, not a slice). When the only complaint is that a
+      // name sits outside the rules boundary, the boundary is fixed by the
+      // splitter and the retry re-asks a question the model cannot win: on the
+      // corpus that path was ~35% of all calls.
+      const boundaryOnly =
+        item.isnad !== undefined && problems.length > 0 && problems.every((p) => p.includes('not in isnad'));
+
+      if ((!extraction || problems.length > 0) && !boundaryOnly) {
         // One isolated retry: batching confuses some records (usually a lone
         // tahwil), and a solo call is cheaper than dropping a good hadith.
         try {
