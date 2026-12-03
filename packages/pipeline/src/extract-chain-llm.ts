@@ -57,9 +57,16 @@ export interface ExtractLlmOptions {
   ledgerPath?: string;
   failuresPath?: string;
   only?: 'flagged' | 'all';
+  /** `rules` keeps the splitter's boundary and asks the model only for links. */
+  boundary?: 'llm' | 'rules';
   limit?: number;
   batchSize?: number;
+  /** Capped at 4: the router rate-limits and a full corpus run must stay polite. */
   concurrency?: number;
+  /** Hard ceiling in USD billed. Dispatch stops at `costStopRatio` of it. */
+  costCapUsd?: number;
+  /** Fraction of the cap that counts as "approaching" (default 0.9). */
+  costStopRatio?: number;
   dryRun?: boolean;
   force?: boolean;
   config?: LlmConfig | null;
@@ -76,7 +83,42 @@ export interface ExtractLlmSummary {
   failed: number;
   calls: number;
   usage: { inputTokens: number; outputTokens: number; costUsd: number };
+  /** USD billed for this run alone (the ledger delta). */
+  billedUsd: number;
+  /** True when the runner stopped dispatching because of the cost cap. */
+  stoppedForCost: boolean;
+  /** Links dropped because they fell outside the rules boundary. */
+  droppedLinks: number;
   wallSeconds: number;
+}
+
+/**
+ * `--boundary rules` means the splitter's isnad is the boundary the graph will
+ * use. A narrator the model placed outside it cannot be stored as a verbatim
+ * slice *of that isnad* — that is the contract `eval-chain-llm` checks — so the
+ * link is dropped and the record is flagged. Dropping is the honest option:
+ * keeping the link would ship a chain the isnad contradicts (D4/D13), and
+ * widening the boundary to fit the model is the guess D15 rejected.
+ */
+export function dropLinksOutsideIsnad(
+  raw: RawExtraction,
+  isnad: string,
+): { extraction: RawExtraction; dropped: string[] } {
+  const view = matchView(isnad);
+  const dropped: string[] = [];
+  const chains = raw.chains
+    .map((chain) => ({
+      ...chain,
+      links: chain.links.filter((link) => {
+        const name = normalizeSpace(link.raw_name ?? '');
+        const inside = name.length > 0 && view.includes(matchView(name));
+        if (!inside && name.length > 0) dropped.push(name);
+        return inside;
+      }),
+    }))
+    .filter((chain) => chain.links.length > 0);
+  if (dropped.length === 0) return { extraction: raw, dropped };
+  return { extraction: { ...raw, chains }, dropped };
 }
 
 const KIND_VALUES = new Set<ChainKind>(['main', 'tahwil', 'muallaq', 'mursal']);
@@ -90,9 +132,10 @@ export function looksLikeProphet(rawName: string): boolean {
   return /^(?:رسول|النبي|نبي)(?:\s|$)/.test(bare) || /رسول الله|النبي\s*(?:ﷺ|صلى)/.test(bare);
 }
 
-const DIACRITICS = /[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/g;
+const BIDI_SET = '\\u200e\\u200f\\u061c\\u202a-\\u202e\\u2066-\\u2069\\ufeff';
+const DIACRITICS = new RegExp(`[\\u0610-\\u061a\\u064b-\\u065f\\u0670\\u06d6-\\u06ed\\u0640${BIDI_SET}]`, 'g');
 const PUNCT = /[\u060c\u061b\u061f.,:;!?()[\]{}"'«»\u2013\u2014\u2026|/\\-]/g;
-const DIACRITIC_ONE = /[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/;
+const DIACRITIC_ONE = new RegExp(`[\\u0610-\\u061a\\u064b-\\u065f\\u0670\\u06d6-\\u06ed\\u0640${BIDI_SET}]`);
 const PUNCT_ONE = /[\u060c\u061b\u061f.,:;!?()[\]{}"'«»\u2013\u2014\u2026|/\\-]/;
 
 /** Diacritic-free, letter-unified view used only for slice checks. */
@@ -159,12 +202,15 @@ export function validateExtraction(
   raw: RawExtraction,
   source: RawHadith,
   expectedId: string,
+  isnadOverride?: string,
 ): string[] {
   const problems: string[] = [];
   if (raw.ref_number !== expectedId) problems.push(`ref_number ${raw.ref_number} != ${expectedId}`);
   const sourceText = matchView(source.arabicText);
-  const isnad = normalizeSpace(raw.isnad_text ?? '');
-  const matn = normalizeSpace(raw.matn_text ?? '');
+  // With `--boundary rules` the isnad comes from the splitter, not the model:
+  // the links are graded against the slice the graph will actually use.
+  const isnad = normalizeSpace(isnadOverride ?? raw.isnad_text ?? '');
+  const matn = isnadOverride ? '' : normalizeSpace(raw.matn_text ?? '');
 
   if (isnad.length === 0) problems.push('empty isnad_text');
   if (isnad.length > 0 && !sourceText.includes(matchView(isnad))) {
@@ -224,12 +270,17 @@ function sliceName(name: string, isnadText: string, sourceText: string): string 
   return snapVerbatim(name, isnadText) ?? snapVerbatim(name, sourceText) ?? normalizeSpace(name);
 }
 
-function toRecord(raw: RawExtraction, source: RawHadith, problems: readonly string[]): ChainRecord {
+function toRecord(
+  raw: RawExtraction,
+  source: RawHadith,
+  problems: readonly string[],
+  boundaryIsnad?: string,
+): ChainRecord {
   const notes = [
     ...(raw.notes ? [raw.notes] : []),
     ...problems.map((problem) => `llm: ${problem}`),
   ];
-  const isnadText = normalizeSpace(raw.isnad_text ?? '');
+  const isnadText = boundaryIsnad ?? normalizeSpace(raw.isnad_text ?? '');
   return ChainRecordSchema.parse({
     hadithId: source.id,
     book: source.book,
@@ -254,9 +305,15 @@ function toRecord(raw: RawExtraction, source: RawHadith, problems: readonly stri
  * therefore flattened into one record per chain, each carrying the same
  * hadithId — exactly the shape `extract-chain` writes for rules output.
  */
-function toRecords(raw: RawExtraction, source: RawHadith, problems: readonly string[]): ChainRecord[] {
-  const base = toRecord({ ...raw, chains: [raw.chains[0]!] }, source, problems);
-  const isnadText = normalizeSpace(raw.isnad_text ?? '');
+function toRecords(
+  raw: RawExtraction,
+  source: RawHadith,
+  problems: readonly string[],
+  boundaryIsnad?: string,
+): ChainRecord[] {
+  if (!Array.isArray(raw.chains) || raw.chains.length === 0) return [];
+  const base = toRecord({ ...raw, chains: [raw.chains[0]!] }, source, problems, boundaryIsnad);
+  const isnadText = boundaryIsnad ?? normalizeSpace(raw.isnad_text ?? '');
   return raw.chains.map((chain, branchIndex) => {
     const links = chain.links.map((link, position) => ({
       position,
@@ -279,6 +336,8 @@ interface Pending {
   source: RawHadith;
   cacheKey: string;
   cached: RawExtraction | null;
+  /** The splitter's isnad when `boundary: 'rules'`; undefined in LLM-boundary mode. */
+  isnad?: string;
 }
 
 async function loadSources(options: ExtractLlmOptions): Promise<RawHadith[]> {
@@ -309,6 +368,19 @@ async function loadFlaggedIds(splitPath: string): Promise<Set<string>> {
     if (split.needsReview) flagged.add(split.hadithId);
   }
   return flagged;
+}
+
+async function loadSplitMap(splitPath: string): Promise<Map<string, string>> {
+  const rows = await readJsonl<unknown>(splitPath);
+  const map = new Map<string, string>();
+  for (const row of rows) {
+    const parsed = SplitResultSchema.safeParse(row);
+    if (!parsed.success) continue;
+    if (parsed.data.isnadText && parsed.data.isnadText !== '—') {
+      map.set(parsed.data.hadithId, parsed.data.isnadText);
+    }
+  }
+  return map;
 }
 
 async function readDoneIds(outputPath: string): Promise<Set<string>> {
@@ -363,7 +435,11 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
     config = { baseUrl: '', model: 'dry-run', apiKey: '', sessionId: '', timeoutMs: 0 };
   }
   const batchSize = Math.max(1, options.batchSize ?? 8);
-  const concurrency = Math.max(1, options.concurrency ?? 4);
+  // The owner's ceiling is 4: the router rate-limits and a 15k-record run must
+  // not turn a shared endpoint into a queue for everyone else.
+  const concurrency = Math.min(4, Math.max(1, options.concurrency ?? 4));
+  const costCap = options.costCapUsd ?? null;
+  const costStopAt = costCap === null ? Number.POSITIVE_INFINITY : costCap * (options.costStopRatio ?? 0.9);
   const outputPath = options.outputPath ?? paths.chainsLlm;
   const splitsPath = options.splitsPath ?? resolve(outDir, 'llm-splits.jsonl');
   const cacheDir = options.cacheDir ?? paths.llmCacheDir;
@@ -375,12 +451,16 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
   const flagged =
     options.only === 'all' ? new Set(sources.map((source) => source.id)) : await loadFlaggedIds(options.splitPath ?? paths.splitCorpus);
   const done = await readDoneIds(outputPath);
+  const rulesSplits =
+    options.boundary === 'rules'
+      ? await loadSplitMap(options.splitPath ?? paths.splitCorpus)
+      : null;
 
   const pending: Pending[] = [];
   for (const source of sources) {
     if (!flagged.has(source.id) || done.has(source.id)) continue;
     const cacheKey = itemCacheKey(config!, { hadithId: source.id, arabicText: source.arabicText });
-    pending.push({ source, cacheKey, cached: null });
+    pending.push({ source, cacheKey, cached: null, isnad: rulesSplits?.get(source.id) });
     if (options.limit !== undefined && pending.length >= options.limit) break;
   }
 
@@ -393,6 +473,9 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
     failed: 0,
     calls: 0,
     usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 },
+    billedUsd: 0,
+    stoppedForCost: false,
+    droppedLinks: 0,
     wallSeconds: 0,
   };
 
@@ -415,7 +498,26 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
   const runStarted = new Date().toISOString();
   let runCalls = 0;
   let runFailures = 0;
-  let runUsage = { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, costUsd: 0, billedUsd: 0 };
+  const runUsage = { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, costUsd: 0, billedUsd: 0 };
+
+  // Cost guard: the ledger is the source of truth (D5), so the ceiling compares
+  // against what the account was actually billed, not against a token estimate.
+  const baseBilled = baseTotals.billedUsd ?? 0;
+  const spent = (): number => baseBilled + runUsage.billedUsd;
+  let aborted = false;
+  const totalWork = pending.length;
+  let milestone = 0.25;
+  const progress = (): void => {
+    if (totalWork === 0) return;
+    const done = summary.extracted + summary.failed;
+    while (milestone <= 1 && done / totalWork >= milestone) {
+      const pct = Math.round(milestone * 100);
+      console.log(
+        `[progress] ${pct}% — ${done}/${totalWork} records · extracted ${summary.extracted} · flagged ${summary.flagged} · failed ${summary.failed} · $${spent().toFixed(3)} billed · ${((Date.now() - startedAt) / 1000).toFixed(0)}s`,
+      );
+      milestone = pct >= 100 ? 1.25 : milestone + 0.25;
+    }
+  };
 
   // Persist after every batch so a crash cannot erase spend.
   const syncLedger = async (): Promise<void> => {
@@ -443,6 +545,25 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
   const fail = async (source: RawHadith, reason: string): Promise<void> => {
     await mkdir(resolve(failuresPath, '..'), { recursive: true });
     await appendFile(failuresPath, `${JSON.stringify({ hadithId: source.id, reason })}\n`, 'utf8');
+  };
+
+  /**
+   * Applies `dropLinksOutsideIsnad` and records what was dropped, so the summary
+   * and the notes carry the decision instead of hiding it.
+   */
+  const clampToBoundary = (
+    raw: RawExtraction,
+    item: Pending,
+    problems: readonly string[],
+  ): { extraction: RawExtraction; problems: string[] } => {
+    if (!item.isnad) return { extraction: raw, problems: [...problems] };
+    const { extraction, dropped } = dropLinksOutsideIsnad(raw, item.isnad);
+    if (dropped.length === 0) return { extraction, problems: [...problems] };
+    summary.droppedLinks += dropped.length;
+    return {
+      extraction,
+      problems: [...problems, ...dropped.map((name) => `llm: dropped link outside rules isnad: ${name}`)],
+    };
   };
 
   /**
@@ -483,12 +604,23 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
         misses.push(item);
         continue;
       }
-      const problems = validateExtraction(item.cached, item.source, item.source.id);
-      await persist(toRecords(item.cached, item.source, problems));
-      await persistSplit(item.cached, item.source, problems);
+      const problems = validateExtraction(item.cached, item.source, item.source.id, item.isnad);
+      if (!item.cached.chains || item.cached.chains.length === 0) {
+        summary.failed += 1;
+        await fail(item.source, 'cached answer has no chains');
+        continue;
+      }
+      const clamped = clampToBoundary(item.cached, item, problems);
+      if (clamped.extraction.chains.length === 0) {
+        summary.failed += 1;
+        await fail(item.source, [...clamped.problems, 'every link is outside the rules isnad'].join('; '));
+        continue;
+      }
+      await persist(toRecords(clamped.extraction, item.source, clamped.problems, item.isnad));
+      if (!rulesSplits) await persistSplit(item.cached, item.source, problems);
       acceptedIds.add(item.source.id);
       summary.extracted += 1;
-      if (problems.length > 0) summary.flagged += 1;
+      if (clamped.problems.length > 0) summary.flagged += 1;
     }
     if (misses.length === 0) return;
 
@@ -524,7 +656,9 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
 
     for (const item of misses) {
       let extraction = byId.get(item.source.id) ?? null;
-      let problems = extraction ? validateExtraction(extraction, item.source, item.source.id) : ['missing from batch answer'];
+      let problems = extraction
+        ? validateExtraction(extraction, item.source, item.source.id, item.isnad)
+        : ['missing from batch answer'];
 
       if (!extraction || problems.length > 0) {
         // One isolated retry: batching confuses some records (usually a lone
@@ -540,7 +674,7 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
           runUsage.billedUsd += solo.usage.billedUsd ?? 0;
           const retried = solo.extractions.find((entry) => String(entry.ref_number) === item.source.id) ?? solo.extractions[0] ?? null;
           if (retried) {
-            const retryProblems = validateExtraction(retried, item.source, item.source.id);
+            const retryProblems = validateExtraction(retried, item.source, item.source.id, item.isnad);
             if (retryProblems.length <= problems.length) {
               extraction = retried;
               problems = retryProblems;
@@ -558,20 +692,40 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
         await fail(item.source, problems.join('; '));
         continue;
       }
+      if (!Array.isArray(extraction.chains) || extraction.chains.length === 0) {
+        runFailures += 1;
+        summary.failed += 1;
+        await fail(item.source, [...problems, 'answer has no chains'].join('; '));
+        continue;
+      }
 
       await writeCached(cachePath(cacheDir, item.cacheKey), { model: config.model, promptVersion: PROMPT_VERSION, extraction });
-      await persist(toRecords(extraction, item.source, problems));
-      await persistSplit(extraction, item.source, problems);
+      const clamped = clampToBoundary(extraction, item, problems);
+      if (clamped.extraction.chains.length === 0) {
+        runFailures += 1;
+        summary.failed += 1;
+        await fail(item.source, [...clamped.problems, 'every link is outside the rules isnad'].join('; '));
+        continue;
+      }
+      await persist(toRecords(clamped.extraction, item.source, clamped.problems, item.isnad));
+      if (!rulesSplits) await persistSplit(extraction, item.source, problems);
       acceptedIds.add(item.source.id);
       summary.extracted += 1;
-      if (problems.length > 0) {
+      if (clamped.problems.length > 0) {
         runFailures += 1;
         summary.flagged += 1;
-        await fail(item.source, problems.join('; '));
+        await fail(item.source, clamped.problems.join('; '));
+      }
+      // A batch of eight is a few tenths of a cent, but a solo retry loop is not
+      // free: stop between items so the ceiling is never crossed by a full batch.
+      if (costCap !== null && spent() >= costCap) {
+        aborted = true;
+        break;
       }
     }
 
     await syncLedger();
+    progress();
   };
 
   // Sequential worker pool: predictable rate-limit behaviour, and progress is
@@ -587,11 +741,20 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
   await Promise.all(
     Array.from({ length: Math.min(concurrency, Math.max(1, batches.length)) }, async () => {
       for (;;) {
+        if (aborted) return;
+        if (spent() >= costStopAt) {
+          aborted = true;
+          console.log(
+            `[cost] stopping dispatch at $${spent().toFixed(3)} billed (cap $${costCap?.toFixed(2)} × ${(options.costStopRatio ?? 0.9).toFixed(2)}) — rerun to resume from cache`,
+          );
+          return;
+        }
         const index = cursor;
         cursor += 1;
         const batch = batches[index];
         if (!batch) return;
         await handle(batch);
+        if (spent() >= costStopAt) aborted = true;
       }
     }),
   );
@@ -605,7 +768,16 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
   ledger.runs.push({
     startedAt: runStarted,
     finishedAt,
-    params: { model: config.model, promptVersion: PROMPT_VERSION, batchSize, concurrency, only: options.only ?? 'flagged' },
+    params: {
+      model: config.model,
+      promptVersion: PROMPT_VERSION,
+      batchSize,
+      concurrency,
+      only: options.only ?? 'flagged',
+      boundary: options.boundary ?? 'llm',
+      costCapUsd: costCap,
+      stoppedForCost: aborted,
+    },
     items: summary.extracted,
     calls: runCalls,
     failures: runFailures,
@@ -615,6 +787,8 @@ export async function extractChainLlm(options: ExtractLlmOptions = {}): Promise<
   await writeLedger(ledgerPath, ledger);
 
   summary.usage = { inputTokens: runUsage.inputTokens, outputTokens: runUsage.outputTokens, costUsd: runUsage.costUsd };
+  summary.billedUsd = runUsage.billedUsd;
+  summary.stoppedForCost = aborted;
   summary.wallSeconds = (Date.now() - startedAt) / 1000;
   return summary;
 }
@@ -635,12 +809,20 @@ function parseArgs(argv: readonly string[]): ExtractLlmOptions & { help?: boolea
     else if (arg === '--limit') options.limit = Number(next());
     else if (arg === '--batch-size') options.batchSize = Number(next());
     else if (arg === '--concurrency') options.concurrency = Number(next());
+    else if (arg === '--cost-cap') options.costCapUsd = Number(next());
+    else if (arg === '--cost-stop-ratio') options.costStopRatio = Number(next());
+    else if (arg === '--ledger') options.ledgerPath = resolve(next()!);
     else if (arg === '--input') options.inputPath = resolve(next()!);
     else if (arg === '--split') options.splitPath = resolve(next()!);
     else if (arg === '--output') options.outputPath = resolve(next()!);
     else if (arg === '--splits') options.splitsPath = resolve(next()!);
     else if (arg === '--cache-dir') options.cacheDir = resolve(next()!);
     else if (arg === '--failures') options.failuresPath = resolve(next()!);
+    else if (arg === '--boundary') {
+      const value = next();
+      if (value !== 'rules' && value !== 'llm') throw new Error('--boundary takes rules|llm');
+      options.boundary = value;
+    }
     else throw new Error(`unknown argument ${arg}`);
   }
   return options;
@@ -656,7 +838,11 @@ async function main(): Promise<void> {
         '  --all | --flagged      records to run (default: flagged by split)',
         '  --limit N              stop after N records (pilot runs)',
         '  --batch-size N         hadiths per HTTP call (default 8)',
-        '  --concurrency N        batches in flight (default 4)',
+        '  --concurrency N        batches in flight (default 4, hard max 4)',
+        '  --boundary rules|llm   rules keeps the splitter boundary (default: llm)',
+        '  --cost-cap USD         stop dispatching at cost-stop-ratio of this ceiling',
+        '  --cost-stop-ratio R    fraction of the cap that stops the run (default 0.9)',
+        '  --ledger FILE          usage ledger (default data/out/llm-usage.json)',
         '  --input FILE           corpus JSONL (default data/out/corpus.jsonl)',
         '  --split FILE           split JSONL that marks needsReview',
         '  --output FILE          output JSONL (default data/out/chains-llm.jsonl)',
@@ -668,7 +854,9 @@ async function main(): Promise<void> {
     return;
   }
 
-  const release = await acquireLock(resolve(outDir, 'chains-llm.lock'));
+  // One lock per output file: two runs with different outputs (a sample and the
+  // full queue) must not block each other, but two writers of one file must.
+  const release = await acquireLock(`${options.outputPath ?? paths.chainsLlm}.lock`);
   try {
     const summary = await extractChainLlm(options);
     console.log(
@@ -677,6 +865,10 @@ async function main(): Promise<void> {
     console.log(
       `             calls ${summary.calls} · tokens ${summary.usage.inputTokens} in / ${summary.usage.outputTokens} out · $${summary.usage.costUsd.toFixed(4)} · ${summary.wallSeconds.toFixed(1)}s`,
     );
+    console.log(`             billed $${summary.billedUsd.toFixed(4)} for this run · dropped links ${summary.droppedLinks}`);
+    if (summary.stoppedForCost) {
+      console.log('[cost] run stopped early: ceiling reached. Rerun the same command to resume from cache.');
+    }
     if (summary.selected === 0) console.log('nothing to do — every flagged record already has an LLM row');
   } finally {
     await release();

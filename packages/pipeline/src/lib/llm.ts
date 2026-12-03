@@ -198,9 +198,19 @@ export async function callLlm(
   if (!response.ok) {
     throw new LlmHttpError(response.status, `${response.status} ${text.slice(0, 400)}`);
   }
-  let body: any;
+  interface ChatBody {
+    id?: string;
+    choices?: Array<{ message?: { content?: string } }>;
+    usage?: {
+      prompt_tokens?: number;
+      completion_tokens?: number;
+      completion_tokens_details?: { reasoning_tokens?: number };
+      opencode?: { list_cost?: number; allowance?: number };
+    };
+  }
+  let body: ChatBody;
   try {
-    body = JSON.parse(text);
+    body = JSON.parse(text) as typeof body;
   } catch {
     throw new LlmHttpError(response.status, `non-JSON answer: ${text.slice(0, 300)}`);
   }
@@ -208,9 +218,9 @@ export async function callLlm(
   if (typeof content !== 'string' || content.trim() === '') {
     throw new LlmHttpError(response.status, 'empty model content');
   }
-  let parsed: any;
+  let parsed: { results?: unknown };
   try {
-    parsed = JSON.parse(content);
+    parsed = JSON.parse(content) as typeof parsed;
   } catch {
     throw new LlmHttpError(response.status, `content is not JSON: ${content.slice(0, 300)}`);
   }
