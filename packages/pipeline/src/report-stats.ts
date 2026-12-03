@@ -165,7 +165,7 @@ async function main(): Promise<void> {
 | position-0 accuracy | ${String(chainEval?.['positionZeroAccuracy'] ?? '—')} | — | — |
 | verbatim violations | ${String(chainEval?.['verbatimViolations'] ?? '—')} | 0 | ${chainEval?.['verbatimViolations'] === 0 ? '✅' : '—'} |
 
-**الحكم:** ${splitPassed && chainPassed ? 'المرحلتان فوق الحد' : 'القواعد وحدها **تحت الحد** — البوابة والاتفاقية في \`docs/decisions.md\` D13/D18، وقياس الـ LLM على عيّنة 300 في D19.'}
+**الحكم:** ${splitPassed && chainPassed ? 'المرحلتان فوق الحد' : 'القواعد وحدها **تحت الحد** — البوابة والاتفاقية في «docs/decisions.md» D13/D18، وقياس الـ LLM على عيّنة 300 في D19.'}
 
 ## 5. حدود معروفة
 

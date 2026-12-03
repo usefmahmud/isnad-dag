@@ -1,3 +1,5 @@
+import { FILLER_SURFACES, LINK_SURFACES, SAMA_SURFACES } from '@isnad/shared';
+
 /**
  * Few-shot boundary prompt (v1) built from gold rows.
  *
@@ -66,20 +68,13 @@ export function lastNarratorOf(isnadPrefix: string): string {
     .trim();
   const words = cleaned.split(' ').filter(Boolean);
   const frame = new Set([
-    'قال',
-    'قالت',
-    'يقول',
-    'تقول',
+    // Terms come from the lexicon, never from a second list in a stage (the
+    // single-source-of-truth test fails a re-declared one).
+    ...SAMA_SURFACES,
+    ...LINK_SURFACES,
+    ...FILLER_SURFACES,
+    // Words that close the handover to the Prophet ﷺ but are not terms.
     'قلت',
-    'أن',
-    'أنه',
-    'أنها',
-    'عن',
-    'حدثنا',
-    'حدثني',
-    'أخبرنا',
-    'أخبرني',
-    'سمعت',
     'رسول',
     'الله',
     'النبي',

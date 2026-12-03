@@ -335,7 +335,6 @@ export function splitHadith(input: SplitInput): SplitResult {
 
   const chainEnd = chainEndBoundary(view);
   let boundary: ChainEnd['boundary'] = 'prophet-marker';
-  let cut: number;
 
   if (chainEnd === null) {
     // Nothing in the record looks like an isnad at all: keep the whole record
@@ -355,7 +354,7 @@ export function splitHadith(input: SplitInput): SplitResult {
   }
 
   boundary = chainEnd.boundary;
-  cut = extendAttributiveTail(view, chainEnd.cut, stripped, input.arabicText);
+  const cut = extendAttributiveTail(view, chainEnd.cut, stripped, input.arabicText);
 
   let isnadText = trimVerbatim(originalSlice(stripped, input.arabicText, 0, cut));
   let matnText = trimVerbatim(originalSlice(stripped, input.arabicText, cut, stripped.text.length));
