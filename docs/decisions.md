@@ -152,6 +152,39 @@ inside it. `SplitResult.boundary` records which rule fired.
 «إنه ليمنعني…» — but the curated override stays and remains authoritative
 (D12). The M1 test that asserted the old flag now asserts the boundary.
 
+### D15 — The boundary is rules-only; the LLM loses to it on gold-50
+Supersedes the boundary half of D14 (the marker-first part). The splitter now
+walks the narrator slots in text order and ends the chain at the last *linked*
+slot, absorbing only its reporting frame (honorific, `قال/يقول/أنه`, opening
+quote). Marker position no longer decides the cut.
+
+`eval:split` now reports **two** boundary numbers — exact and within ±1 word —
+and can grade a stored `SplitResult` JSONL (`--splits <file>`), so rules and LLM
+boundaries are scored by the same code path. Measured at commit `fcb96e4` on
+gold-50 (`records: 50`):
+
+| boundary source | exact | ±1 word | word P | word R | mean offset |
+|---|---:|---:|---:|---:|---:|
+| rules v9 (chain-end walk, `eval:split`) | **0.90** (45/50) | **0.90** | **0.9986** | 0.9805 | **0.60** |
+| rules v8 artifact (`data/out/split.jsonl`, pre-rewrite) | 0.66 | 0.70 | 0.9451 | 0.9372 | 3.36 |
+| LLM v2 text-in/text-out (`llm-splits-gold.jsonl`) | 0.74 | 0.76 | 0.9256 | 0.9888 | 2.60 |
+| LLM solo prompt (`llm-splits-gold-solo.jsonl`) | 0.70 | 0.72 | 0.9448 | 0.9791 | 2.24 |
+| LLM v3 offset+hint, code slices (`llm-splits-offsets-gold.jsonl`) | 0.58 | 0.58 | 0.9401 | 0.8208 | 6.64 |
+
+*Decision:* the boundary comes from the rules. The LLM is kept for the chain
+links on the residual review queue, where rules score 0.71 link F1 against 0.97
+for the LLM (D14 measurement, same gold set).
+
+*Why:* the two LLM modes fail in opposite directions and neither is noise — v2
+cuts **late** (precision 0.93, recall 0.99: matn words left inside the isnad),
+v3 cuts **early** (precision 0.94, recall 0.82: isnad tail left in the matn).
+A boundary is a structural rule the code can state exactly; handing it to the
+model trades a 0.90 for a 0.58–0.74 and buys nothing the rules lack.
+
+*Gate consequence:* 0.90 still sits under the 0.97 acceptance gate, so M2 does
+not close on rules. The residual is 5 records (45/50 exact, all ≥2 words off),
+and they go to human review — not to an LLM boundary.
+
 ## Open — owner input required
 
 ### Q1 — Repository visibility
