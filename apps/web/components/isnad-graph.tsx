@@ -109,6 +109,8 @@ export function IsnadGraph({ graph }: { graph: GraphResponse }) {
   const [nodes, setNodes] = useState<NarratorNode[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [pickedNodeId, setPickedNodeId] = useState<string | null>(null);
+  const [flow, setFlow] = useState<{ fitView: (options?: Record<string, unknown>) => void } | null>(null);
 
   const baseNodes = useMemo<NarratorNode[]>(
     () =>
@@ -211,6 +213,104 @@ export function IsnadGraph({ graph }: { graph: GraphResponse }) {
     };
   }, [baseNodes, baseEdges]);
 
+  /** Path highlight: everything between the Prophet and the compiler that passes through the clicked narrator. */
+  const highlighted = useMemo(() => {
+    if (!pickedNodeId || edges.length === 0) return null;
+
+    const forward = new Map<string, string[]>();
+    const backward = new Map<string, string[]>();
+    for (const edge of edges) {
+      forward.set(edge.source, [...(forward.get(edge.source) ?? []), edge.target]);
+      backward.set(edge.target, [...(backward.get(edge.target) ?? []), edge.source]);
+    }
+
+    const walk = (start: string, adjacency: Map<string, string[]>) => {
+      const seen = new Set<string>([start]);
+      const queue = [start];
+      while (queue.length > 0) {
+        const current = queue.shift() as string;
+        for (const next of adjacency.get(current) ?? []) {
+          if (!seen.has(next)) {
+            seen.add(next);
+            queue.push(next);
+          }
+        }
+      }
+      return seen;
+    };
+
+    // upstream back to the Prophet, downstream on to the compiler
+    const upstream = walk(pickedNodeId, backward);
+    const downstream = walk(pickedNodeId, forward);
+    upstream.add('root:prophet');
+    const nodeIds = new Set<string>();
+    for (const id of upstream) if (downstream.has(id) || id === pickedNodeId) nodeIds.add(id);
+    for (const id of downstream) if (upstream.has(id) || id === pickedNodeId) nodeIds.add(id);
+    for (const id of upstream) nodeIds.add(id);
+    for (const id of downstream) nodeIds.add(id);
+
+    const edgeIds = new Set<string>();
+    for (const edge of edges) {
+      if (nodeIds.has(edge.source) && nodeIds.has(edge.target)) edgeIds.add(edge.id);
+    }
+
+    return { nodeIds, edgeIds };
+  }, [pickedNodeId, edges]);
+
+  useEffect(() => {
+    if (!highlighted || !flow) return;
+    const ids = Array.from(highlighted.nodeIds).map((id) => ({ id }));
+    const timers = [90, 420].map((delay) =>
+      window.setTimeout(() => {
+        try {
+          flow.fitView({ nodes: ids, padding: 0.25, duration: 450 });
+        } catch {
+          /* the canvas may still be measuring */
+        }
+      }, delay),
+    );
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [highlighted, flow]);
+
+  const displayNodes = useMemo(
+    () =>
+      nodes.map((node) => ({
+        ...node,
+        style: {
+          ...node.style,
+          opacity: highlighted === null || highlighted.nodeIds.has(node.id) ? 1 : 0.3,
+          boxShadow:
+            highlighted !== null && highlighted.nodeIds.has(node.id)
+              ? '0 0 0 3px rgba(180,83,9,0.55), 0 6px 18px rgba(0,0,0,0.12)'
+              : 'none',
+          borderRadius: 18,
+          transition: 'opacity 150ms ease, box-shadow 150ms ease',
+        },
+      })),
+    [nodes, highlighted],
+  );
+
+  const displayEdges = useMemo(
+    () =>
+      edges.map((edge) => {
+        const isOnPath = highlighted === null || highlighted.edgeIds.has(edge.id);
+        const baseWidth =
+          typeof edge.style?.strokeWidth === 'number' ? edge.style.strokeWidth : 1;
+        return {
+          ...edge,
+          style: {
+            ...edge.style,
+            opacity: isOnPath ? 1 : 0.16,
+            stroke: isOnPath && highlighted !== null ? '#b45309' : edge.style?.stroke,
+            strokeWidth: isOnPath && highlighted !== null ? baseWidth + 2 : baseWidth,
+            transition: 'opacity 150ms ease',
+          },
+          zIndex: isOnPath && highlighted !== null ? 4 : 0,
+        } satisfies Edge;
+      }),
+    [edges, highlighted],
+  );
+
   const onNodeClick = useCallback(
     (_event: unknown, node: NarratorNode) => {
       const graphNode = graph.nodes.find((candidate) => candidate.id === node.id);
@@ -223,6 +323,7 @@ export function IsnadGraph({ graph }: { graph: GraphResponse }) {
         graphNode.needsReview ? 'معلَّم للمراجعة: الربط غير مؤكد (M3)' : '',
       ].filter(Boolean);
 
+      setPickedNodeId((current) => (current === node.id ? null : node.id));
       setSelection({ kind: 'node', title: graphNode.label, lines });
     },
     [graph.nodes],
@@ -268,12 +369,16 @@ export function IsnadGraph({ graph }: { graph: GraphResponse }) {
         ) : null}
         <ReactFlow
           dir="rtl"
-          nodes={nodes}
-          edges={edges}
+          nodes={displayNodes}
+          edges={displayEdges}
           nodeTypes={nodeTypes}
           onNodeClick={onNodeClick}
           onEdgeClick={onEdgeClick}
-          onPaneClick={() => setSelection(null)}
+          onInit={(instance) => setFlow(instance as unknown as { fitView: (options?: Record<string, unknown>) => void })}
+          onPaneClick={() => {
+            setSelection(null);
+            setPickedNodeId(null);
+          }}
           fitView
           fitViewOptions={{ padding: 0.28 }}
           nodesDraggable={false}
@@ -292,6 +397,9 @@ export function IsnadGraph({ graph }: { graph: GraphResponse }) {
           <h2 className="mb-2 text-base font-semibold">المفتاح</h2>
           <ul className="space-y-1.5 text-[13px] text-muted">
             <li>لون العقدة = الطبقة (الفاتح أقرب للنبي ﷺ).</li>
+            <li className="text-amber-700 dark:text-amber-500">
+              اضغط على أي راوٍ لإبراز مساره الكامل من النبي ﷺ حتى المصنّف — والضغط على الخلفية يلغي الإبراز.
+            </li>
             <li>عقدة بحدود دائرية = صحابي.</li>
             <li>هالة حول العقدة = مدار الحديث.</li>
             <li>سُمك الوصلة = عدد الأحاديث التي تمرّ منها.</li>
