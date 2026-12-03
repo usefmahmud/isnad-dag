@@ -81,6 +81,61 @@ reviewer can always separate rules output from a hand decision. If a record is
 flagged and has no override, the stage **fails** instead of writing a chain it
 cannot justify. The LLM pass arrives in M2, on top of this baseline.
 
+## Taken for M3 / M4 (owner direction, 2026-12-04)
+
+### D13 — M4 is rules and thresholds only; no LLM
+Matn clustering (`M4`) contains **zero** model calls. Normalization, fingerprints,
+the fitted cosine threshold, agglomerative/HDBSCAN clustering, the representative
+(medoid) and the `shahid` builder are all deterministic code over stored vectors.
+
+*Why:* a cluster boundary is an assertion about the text that a reader will see
+and that an auditor must be able to reproduce. An LLM makes the same input produce
+different clusters on different days, cannot be diffed, and invites exactly the
+kind of "this one feels close" judgment D7 forbids. Embeddings are allowed — they
+are a fixed function of the text, versioned and cached; the *decision* over them
+is arithmetic.
+
+*Consequences, and how they are enforced:*
+- `packages/pipeline` M4 stages import no LLM client; the run manifest contains
+  `llm_calls: 0` for every M4 stage, asserted in CI.
+- Tuning is by measurement (precision/recall on the gold sample), not by prompt.
+- An LLM is admitted only in M3 tier 3 (D14), where its output is a *candidate
+  with a reason*, and only ever below the auto-accept band.
+
+*Reversible:* yes — but only with a new decision entry and a new measurement,
+never as an implementation detail.
+
+### D14 — Three-tier matching in M3, with a hard auto-accept band
+Every chain link is resolved through three tiers, in order, each one narrowing the
+set and none of them allowed to skip ahead:
+
+1. **Tier 1 — exact index.** `normalizeNameKey(raw_name)` looked up in the alias
+   index (`M3-03`). A single hit at full identity (canonical name or a known
+   alias form) is accepted with `decision_method: exact`. No fuzziness here: an
+   exact tier that fuzzes is not an exact tier.
+2. **Tier 2 — constrained candidates.** Bounded fuzzy candidates (`M3-04`,
+   edit distance `<= 2` plus token-set match, cap 100) filtered by the shaykh
+   graph and by tabaqa/death plausibility (`M3-05`, DEF-02). Survivors are scored.
+   A single surviving candidate above the band is accepted with
+   `decision_method: constraint`. Several survivors go to tier 3.
+3. **Tier 3 — LLM disambiguation.** Only for the survivors, only with context
+   (neighbouring resolved narrators + dates), only through the team router (D5),
+   and only to produce an ordered candidate list **with a written reason**. Its
+   output cannot raise confidence above the arithmetic ceiling computed in tier 2.
+   Agreement between tiers is not confirmation; disagreement is `needs_review`
+   with reason `llm_disagreement`.
+
+The band (DEF-03): `confidence >= 0.90` → auto-accept. `confidence < 0.90` →
+`needs_review = true` with a reason from the closed enum, and the link is shown
+flagged, never hidden and never guessed. This replaces the `0.80` figure in
+PLAN.md §5 M3 and the first draft of `#17`.
+
+*Why this order:* the cheap, auditable tiers take everything they can prove, so
+the expensive and least reproducible tier (3) only sees a small residue and can
+never contaminate a decision the rules already settled. It also means the linker
+still runs, end to end, with the LLM disabled — which is the only way tier 2's
+contribution can ever be measured.
+
 ## Open — owner input required
 
 ### Q1 — Repository visibility
