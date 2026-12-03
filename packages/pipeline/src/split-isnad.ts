@@ -1,6 +1,11 @@
 import { pathToFileURL } from 'node:url';
 
-import { type SplitResult, SplitResultSchema } from '@isnad/shared';
+import {
+  MATN_START_REGEXPS,
+  type SplitResult,
+  SplitResultSchema,
+  SAMA_SURFACES,
+} from '@isnad/shared';
 
 import { originalSlice, stripWithMap, trimVerbatim } from './lib/arabic';
 import { readJson, writeJson, writeJsonl } from './lib/io';
@@ -18,20 +23,13 @@ import { reviewFlags, segmentIsnad } from './lib/segment';
  * Cases the rules are not sure about are written with `needsReview: true` and a
  * machine-readable reason — never silently guessed at. M2 replaces those flags
  * with an LLM pass; in M1 the owner sees them.
+ *
+ * The marker list itself lives in `@isnad/shared` (terms.ts) so this stage and
+ * the segmenter cannot disagree about where the isnad ends.
  */
 
 /** Phrases that end the isnad. Earliest match wins. */
-const MATN_MARKERS: readonly RegExp[] = [
-  /(?:قال|قالت|يقول|تقول|سمعت|سمع)\s+رسول\s+الله/,
-  /(?:قال|قالت|يقول|تقول)\s+النبي/,
-  /عن\s+رسول\s+الله/,
-  /عن\s+النبي/,
-  /(?<!\S)[أا]ن\s+رسول\s+الله/,
-  /(?<!\S)[أا]ن\s+النبي/,
-  /سمعت\s+النبي/,
-  /(?:قال|قالت|يقول|تقول)\s+كان\s+(?:النبي|رسول\s+الله)/,
-  /(?<!\S)كان\s+(?:النبي|رسول\s+الله)/,
-];
+const MATN_MARKERS: readonly RegExp[] = MATN_START_REGEXPS;
 
 /** Honorifics that belong to the isnad, not to the matn. */
 const HONORIFIC =
@@ -40,7 +38,7 @@ const HONORIFIC =
 /** Connectives that sit between the honorific and the words themselves. */
 const CONNECTIVE = /^[\s،,:.؛]*(?:(?:يقول|تقول|قال|قالت|أنه|أن)\s*[:،]?\s*)+/;
 
-export const SAMA_TERMS = /^(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|أنبأني|نبأنا|نبأني|سمعت|سمع|سمعنا)$/;
+export const SAMA_TERMS = new RegExp(`^(?:${SAMA_SURFACES.join('|')})$`);
 
 export const TRANSMISSION_HINT = /(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|سمعت|عن)/;
 

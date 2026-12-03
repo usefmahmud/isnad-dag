@@ -10,3 +10,6 @@
  */
 export * from './schemas/index';
 export * from './constants';
+export * from './text';
+export * from './arabic';
+export * from './terms';

@@ -1,0 +1,360 @@
+{
+  "lexiconVersion": 1,
+  "tahwil": {
+    "marker": "ح",
+    "pattern": "(?:^|\\s)ح(?=\\s|$)"
+  },
+  "terms": [
+    {
+      "surface": "حدثنا",
+      "canonical": "حدثنا",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "not-prophet",
+      "notes": "plural of the compiler addressing his shaykh; the strongest claim"
+    },
+    {
+      "surface": "حدثني",
+      "canonical": "حدثني",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "not-prophet",
+      "notes": "first person: one shaykh only"
+    },
+    {
+      "surface": "حدثتنا",
+      "canonical": "حدثنا",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "not-prophet",
+      "notes": "feminine/plural variant"
+    },
+    {
+      "surface": "حدثتني",
+      "canonical": "حدثني",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "not-prophet",
+      "notes": "feminine variant of حدثني"
+    },
+    {
+      "surface": "أخبرنا",
+      "canonical": "أخبرنا",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "not-prophet",
+      "notes": "Bukhari treats أخبرنا and حدثنا as equivalent"
+    },
+    {
+      "surface": "أخبرني",
+      "canonical": "أخبرني",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "not-prophet",
+      "notes": "first person: one shaykh only"
+    },
+    {
+      "surface": "أخبرتنا",
+      "canonical": "أخبرنا",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "not-prophet",
+      "notes": "feminine/plural variant"
+    },
+    {
+      "surface": "أخبرتني",
+      "canonical": "أخبرني",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "not-prophet",
+      "notes": "feminine variant of أخبرني"
+    },
+    {
+      "surface": "أنبأنا",
+      "canonical": "أنبأنا",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "not-prophet",
+      "notes": "less frequent than أخبرنا; treated as same strength"
+    },
+    {
+      "surface": "أنبأني",
+      "canonical": "أنبأني",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "not-prophet",
+      "notes": "first person singular"
+    },
+    {
+      "surface": "نبأنا",
+      "canonical": "نبأنا",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "not-prophet",
+      "notes": "short form of أنبأنا"
+    },
+    {
+      "surface": "نبأني",
+      "canonical": "نبأني",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "not-prophet",
+      "notes": "short form, first person"
+    },
+    {
+      "surface": "سمعت",
+      "canonical": "سمعت",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "anyone",
+      "notes": "«سمعت رسول الله» is a legitimate matn-start marker, so the term itself may introduce the Prophet"
+    },
+    {
+      "surface": "سمع",
+      "canonical": "سمع",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "anyone",
+      "notes": "third person singular"
+    },
+    {
+      "surface": "سمعنا",
+      "canonical": "سمعنا",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "anyone",
+      "notes": "first person plural"
+    },
+    {
+      "surface": "سمعوا",
+      "canonical": "سمعوا",
+      "kind": "sama",
+      "strength": 3,
+      "acceptsFrom": "anyone",
+      "notes": "third person plural"
+    },
+    {
+      "surface": "عن",
+      "canonical": "عن",
+      "kind": "link",
+      "strength": 2,
+      "acceptsFrom": "anyone",
+      "notes": "transmission without an explicit hearing claim; also «عن النبي»"
+    },
+    {
+      "surface": "أن",
+      "canonical": "أن",
+      "kind": "link",
+      "strength": 2,
+      "acceptsFrom": "anyone",
+      "notes": "«أن رسول الله» opens the matn; «أن فلانا» continues the chain"
+    },
+    {
+      "surface": "أنه",
+      "canonical": "أنه",
+      "kind": "link",
+      "strength": 2,
+      "acceptsFrom": "anyone",
+      "notes": "pronoun form, ends the name before it"
+    },
+    {
+      "surface": "أنها",
+      "canonical": "أنها",
+      "kind": "link",
+      "strength": 2,
+      "acceptsFrom": "anyone",
+      "notes": "feminine pronoun form"
+    },
+    {
+      "surface": "أنهم",
+      "canonical": "أنهم",
+      "kind": "link",
+      "strength": 2,
+      "acceptsFrom": "anyone",
+      "notes": "plural pronoun form"
+    },
+    {
+      "surface": "أنهما",
+      "canonical": "أنهما",
+      "kind": "link",
+      "strength": 2,
+      "acceptsFrom": "anyone",
+      "notes": "dual pronoun form"
+    },
+    {
+      "surface": "قال",
+      "canonical": "قال",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "no hearing claim; a chain joined only by قال is still connected"
+    },
+    {
+      "surface": "قالت",
+      "canonical": "قالت",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "feminine"
+    },
+    {
+      "surface": "قالا",
+      "canonical": "قالا",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "dual: two narrators speaking together"
+    },
+    {
+      "surface": "قالوا",
+      "canonical": "قالوا",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "plural"
+    },
+    {
+      "surface": "يقول",
+      "canonical": "يقول",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "imperfect form, common before «سمعت»"
+    },
+    {
+      "surface": "تقول",
+      "canonical": "تقول",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "feminine imperfect"
+    },
+    {
+      "surface": "يقولون",
+      "canonical": "يقولون",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "plural imperfect"
+    },
+    {
+      "surface": "تقولون",
+      "canonical": "تقولون",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "plural feminine imperfect"
+    },
+    {
+      "surface": "أخبره",
+      "canonical": "أخبره",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "«أخبره فلان» — the pronoun object ends the current name"
+    },
+    {
+      "surface": "أخبرها",
+      "canonical": "أخبرها",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "feminine pronoun object"
+    },
+    {
+      "surface": "أخبرهم",
+      "canonical": "أخبرهم",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "plural pronoun object"
+    },
+    {
+      "surface": "أخبرهما",
+      "canonical": "أخبرهما",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "dual pronoun object"
+    },
+    {
+      "surface": "حدثه",
+      "canonical": "حدثه",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "«حدثه فلان» — pronoun object ends the name"
+    },
+    {
+      "surface": "حدثها",
+      "canonical": "حدثها",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "feminine pronoun object"
+    },
+    {
+      "surface": "حدثهم",
+      "canonical": "حدثهم",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "plural pronoun object"
+    },
+    {
+      "surface": "حدثهما",
+      "canonical": "حدثهما",
+      "kind": "filler",
+      "strength": 1,
+      "acceptsFrom": "anyone",
+      "notes": "dual pronoun object"
+    }
+  ],
+  "matnStart": [
+    {
+      "id": "qala-rasul-allah",
+      "pattern": "(?:قال|قالت|يقول|تقول|سمعت|سمع)\\s+رسول\\s+الله",
+      "note": "the most common handover to the Prophet ﷺ"
+    },
+    {
+      "id": "qala-al-nabi",
+      "pattern": "(?:قال|قالت|يقول|تقول)\\s+النبي",
+      "note": "same, by the title"
+    },
+    {
+      "id": "an-rasul-allah",
+      "pattern": "عن\\s+رسول\\s+الله",
+      "note": "link form: «عن رسول الله ﷺ»"
+    },
+    {
+      "id": "an-al-nabi",
+      "pattern": "عن\\s+النبي",
+      "note": "link form by the title"
+    },
+    {
+      "id": "anna-rasul-allah",
+      "pattern": "(?<!\\S)[أا]ن\\s+رسول\\s+الله",
+      "note": "«أن رسول الله ﷺ» — the أن belongs to the matn clause"
+    },
+    {
+      "id": "anna-al-nabi",
+      "pattern": "(?<!\\S)[أا]ن\\s+النبي",
+      "note": "«أن النبي ﷺ»"
+    },
+    {
+      "id": "samitu-al-nabi",
+      "pattern": "سمعت\\s+النبي",
+      "note": "first person hearing from the Prophet ﷺ"
+    },
+    {
+      "id": "qala-kana-al-nabi",
+      "pattern": "(?:قال|قالت|يقول|تقول)\\s+كان\\s+(?:النبي|رسول\\s+الله)",
+      "note": "«قال كان النبي ﷺ» — description, not speech"
+    },
+    {
+      "id": "kana-al-nabi",
+      "pattern": "(?<!\\S)كان\\s+(?:النبي|رسول\\s+الله)",
+      "note": "«كان النبي ﷺ يفعل» at the head of a matn"
+    }
+  ]
+}

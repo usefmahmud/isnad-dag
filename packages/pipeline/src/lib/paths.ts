@@ -14,9 +14,12 @@ export const dataDir = process.env.ISNAD_DATA_DIR
 export const rawDir = resolve(dataDir, 'raw');
 export const outDir = resolve(dataDir, 'out');
 export const curatedDir = resolve(dataDir, 'curated');
+export const goldDir = resolve(dataDir, 'gold');
+export const manifestsDir = resolve(outDir, 'manifests');
 
 export const paths = {
   rawBukhari: resolve(rawDir, 'bukhari.json'),
+  rawMuslim: resolve(rawDir, 'muslim.json'),
   slice: resolve(curatedDir, 'slice-20.json'),
   sliceOut: resolve(outDir, 'slice-20.json'),
   split: resolve(outDir, 'split-20.jsonl'),
@@ -28,4 +31,18 @@ export const paths = {
   narrators: resolve(outDir, 'narrators-20.json'),
   graphs: resolve(outDir, 'graphs.json'),
   matns: resolve(outDir, 'matns.json'),
+
+  // — M2: the full corpus (both books) —
+  manifests: manifestsDir,
+  corpus: resolve(outDir, 'corpus.jsonl'),
+  splitCorpus: resolve(outDir, 'split.jsonl'),
+  chainsCorpus: resolve(outDir, 'chains.jsonl'),
+  chainsLlm: resolve(outDir, 'chains-llm.jsonl'),
+  llmCacheDir: resolve(outDir, 'llm-cache'),
+  goldSplit: resolve(goldDir, 'split-v1.jsonl'),
+  goldChains: resolve(goldDir, 'chains-v1.jsonl'),
+  evalSplit: resolve(outDir, 'eval-split.json'),
+  evalChains: resolve(outDir, 'eval-chains.json'),
+  stats: resolve(repoRoot, 'docs', 'stats.md'),
+  coverage: resolve(repoRoot, 'docs', 'm2-coverage.md'),
 } as const;

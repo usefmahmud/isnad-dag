@@ -1,3 +1,5 @@
+import { TAHWIL_MARKER, lookupTerm } from '@isnad/shared';
+
 import { originalSlice, stripDiacritics, stripWithMap, trimVerbatim } from './arabic';
 
 /**
@@ -13,45 +15,12 @@ import { originalSlice, stripDiacritics, stripWithMap, trimVerbatim } from './ar
  * flag on the slot instead of a silent fix.
  */
 
-const SAMA = new Set([
-  'حدثنا',
-  'حدثني',
-  'حدثتنا',
-  'حدثتني',
-  'أخبرنا',
-  'أخبرني',
-  'أخبرتنا',
-  'أنبأنا',
-  'أنبأني',
-  'نبأنا',
-  'نبأني',
-  'سمعت',
-  'سمع',
-  'سمعنا',
-  'سمعوا',
-]);
-
-const LINK = new Set(['عن', 'أن', 'أنه', 'أنها', 'أنهم', 'أنهما']);
-
-const FILLER = new Set([
-  'قال',
-  'قالت',
-  'قالا',
-  'قالوا',
-  'يقول',
-  'تقول',
-  'يقولون',
-  'تقولون',
-  // «أخبره / حدثه» take a pronoun object: they end a name, they do not start one.
-  'أخبره',
-  'أخبرها',
-  'أخبرهم',
-  'أخبرهما',
-  'حدثه',
-  'حدثها',
-  'حدثهم',
-  'حدثهما',
-]);
+/**
+ * The terms themselves live in `@isnad/shared` (terms.ts): the splitter, the
+ * segmenter and the M2 corpus run all read that one table. A term token is a
+ * slot boundary; whether it opens a hearing claim, a weak link or just a speech
+ * verb decides how the slot is written out.
+ */
 
 /** Text that trails a Companion's name and is not part of it. */
 const NAME_TAIL =
@@ -63,15 +32,13 @@ function isProphetClause(words: readonly string[]): boolean {
   if (first === 'النبي' || first === 'النبيّ') return true;
   if (first === 'رسول' && second === 'الله') return true;
   if (first === 'كان' && (second === 'النبي' || second === 'رسول')) return true;
-  if (first === 'أن' && (second === 'النبي' || second === 'رسول')) return true;
+  if (lookupTerm(first)?.kind === 'link' && (second === 'النبي' || second === 'رسول')) return true;
   return false;
 }
 
 /** Words that prove a "name" is really a narrative clause. */
 const CLAUSE_WORDS = new Set([
   'إنه',
-  'أنه',
-  'أنها',
   'كنت',
   'كنا',
   'ليمنعني',
@@ -107,14 +74,6 @@ export interface SegmentedIsnad {
   notes: string[];
 }
 
-/** `وحدثنا` → `حدثنا`; punctuation stripped. For term matching only. */
-function termKey(token: string): string {
-  let key = token.replace(/^[\u060c\u061b.:;،"«»]+|[\u060c\u061b.:;،"«»]+$/g, '');
-  if (key.length > 2 && key.startsWith('و')) key = key.slice(1);
-  if (key.length > 2 && key.startsWith('ف')) key = key.slice(1);
-  return key;
-}
-
 /**
  * Bukhari occasionally interrupts a chain with an editorial comparison, e.g.
  * «قال حدثني إسماعيل بن أبي خالد، على غير ما حدثناه الزهري، قال سمعت…». The
@@ -137,12 +96,13 @@ function tokenize(text: string): Token[] {
   return tokens;
 }
 
+/** Splits one isnad at every standalone tahwil marker. */
 function splitTahwil(text: string): Array<{ start: number; end: number }> {
   const ranges: Array<{ start: number; end: number }> = [];
   let cursor = 0;
   for (const token of tokenize(text)) {
     const bare = token.text.replace(/[\u060c\u061b.:;،]+$/g, '');
-    if (bare === 'ح') {
+    if (bare === TAHWIL_MARKER) {
       ranges.push({ start: cursor, end: token.start });
       cursor = token.end;
     }
@@ -195,7 +155,17 @@ function buildSegment(
     if (rawName.length > 0) {
       const flags: string[] = [];
       if (words.length > 8) flags.push('name_too_long');
-      if (words.slice(1).some((word) => CLAUSE_WORDS.has(word))) flags.push('name_has_clause');
+      // A clause word anywhere in the slot (not just after the first word): the
+      // M1 hard case puts the narrative verb first («… عن عبد العزيز، قال أنس،
+      // إنه ليمنعني…») and the segmenter splits it into several slots.
+      if (words.some((word) => CLAUSE_WORDS.has(word))) flags.push('name_has_clause');
+      if (
+        words
+          .slice(1)
+          .some((word) => lookupTerm(word)?.kind === 'link')
+      ) {
+        flags.push('name_has_clause');
+      }
       if (/\d/.test(rawName)) flags.push('name_has_digit');
 
       slots.push({ rawName, term: currentTerm, start: globalStart, end: globalEnd, flags });
@@ -206,20 +176,10 @@ function buildSegment(
   };
 
   for (const token of tokenize(segmentText)) {
-    const key = termKey(token.text);
-    if (SAMA.has(key)) {
+    const term = lookupTerm(token.text);
+    if (term) {
       flush();
-      currentTerm = key;
-      continue;
-    }
-    if (LINK.has(key)) {
-      flush();
-      currentTerm = key;
-      continue;
-    }
-    if (FILLER.has(key)) {
-      flush();
-      currentTerm = null;
+      currentTerm = term.kind === 'filler' ? null : term.surface;
       continue;
     }
     buffer.push(token);
@@ -230,7 +190,7 @@ function buildSegment(
   // أخبرني…» opens with a filler and then a bare name, which is exactly the
   // hanging isnad.
   const firstTerm = slots[0]?.term ?? null;
-  const startsWithSama = firstTerm !== null && SAMA.has(firstTerm);
+  const startsWithSama = firstTerm !== null && lookupTerm(firstTerm)?.kind === 'sama';
 
   return { slots, startsWithSama, reachesProphet, notes: [] };
 }
