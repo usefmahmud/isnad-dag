@@ -449,6 +449,22 @@ export const MATN_START_REGEXPS: readonly RegExp[] = MATN_START_MARKERS.map(
   (marker) => new RegExp(marker.pattern, 'g'),
 );
 
+/**
+ * Words that prove a "name" is really a narrative clause («قال أنس إنه
+ * ليمنعني…»). Used by the segmenter and by the splitter's last-narrator
+ * fallback; one list, so the two cannot disagree.
+ */
+export const CLAUSE_WORDS: readonly string[] = [
+  'إنه',
+  'كنت',
+  'كنا',
+  'ليمنعني',
+  'أحدثكم',
+  'يحدث',
+  'سمعته',
+  'قلت',
+];
+
 /** Bumped whenever the term table or a matn-start pattern changes. */
 export const TERM_LEXICON_VERSION = 1;
 

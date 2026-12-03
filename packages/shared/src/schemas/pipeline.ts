@@ -54,9 +54,15 @@ export const SplitResultSchema = z.object({
   hadithId: z.string().min(1),
   book: BookSchema,
   refNumber: z.number().int().positive(),
-  clusterId: z.number().int().positive(),
+  /** Null until the matn-clustering stage (M4) assigns one. */
+  clusterId: z.number().int().positive().nullable(),
   isnadText: z.string().min(1),
   matnText: z.string().min(1),
+  /**
+   * How the boundary was found: the explicit «قال رسول الله / عن النبي» clause,
+   * or the last plausible narrator when the report never names the Prophet.
+   */
+  boundary: z.enum(['prophet-marker', 'last-narrator-marker']).default('prophet-marker'),
   confidence: z.number().min(0).max(1),
   needsReview: z.boolean(),
   /** Machine-readable reasons the rules were unsure; empty when clean. */
@@ -80,7 +86,8 @@ export const ChainRecordSchema = z.object({
   hadithId: z.string().min(1),
   book: BookSchema,
   refNumber: z.number().int().positive(),
-  clusterId: z.number().int().positive(),
+  /** Null until the matn-clustering stage (M4) assigns one. */
+  clusterId: z.number().int().positive().nullable(),
   kind: ChainKindSchema,
   /** Ordered from the compiler's shaykh (0) towards the Prophet ﷺ. */
   links: z.array(ExtractedLinkSchema).min(1),

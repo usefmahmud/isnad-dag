@@ -73,15 +73,30 @@ describe('splitHadith', () => {
     expect(result.reasons).toEqual(['no_matn_marker']);
   });
 
-  it('flags a boundary that leaves a whole narrative clause inside the isnad', () => {
+  it('cuts before a narrative clause that follows the last narrator (ref 108)', () => {
+    // The M1 slice flagged this record and needed a manual override. M2's
+    // trimmer stops at the clause «إنه ليمنعني…», so the boundary is right and
+    // no review flag is produced; the curated override stays authoritative.
     const arabicText =
       'حدثنا أبو معمر قال حدثنا عبد الوارث عن عبد العزيز قال أنس إنه ليمنعني أن أحدثكم حديثا كثيرا أن النبي صلى الله عليه وسلم قال "من تعمد علي كذبا"';
 
     const result = splitHadith({ ...base, arabicText });
 
-    expect(result.needsReview).toBe(true);
-    expect(result.reasons).toContain('isnad_name_has_clause');
-    expect(result.confidence).toBeLessThanOrEqual(0.55);
+    expect(result.needsReview).toBe(false);
+    expect(result.isnadText.endsWith('قال أنس')).toBe(true);
+    expect(result.matnText.startsWith('إنه ليمنعني')).toBe(true);
+  });
+
+  it('finds the boundary after the last narrator when the Prophet is not named', () => {
+    const arabicText =
+      'حدثنا سعيد بن يحيى قال حدثنا أبي قال حدثنا أبو بردة عن أبي بردة عن أبي موسى رضى الله عنه قال قالوا يا رسول الله أى الإسلام أفضل قال "من سلم المسلمون من لسانه ويده"';
+
+    const result = splitHadith({ ...base, arabicText });
+
+    expect(result.boundary).toBe('last-narrator-marker');
+    expect(result.isnadText).toContain('أبي موسى');
+    expect(result.matnText.startsWith('قالوا يا رسول الله')).toBe(true);
+    expect(result.needsReview).toBe(false);
   });
 
   it('flags a matn that is too short to be a matn', () => {

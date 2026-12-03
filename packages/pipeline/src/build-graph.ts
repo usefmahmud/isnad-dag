@@ -284,6 +284,12 @@ export async function buildGraph(options: BuildGraphOptions = {}): Promise<Graph
   }
 
   for (const chain of resolved) {
+    if (chain.clusterId === null) {
+      throw new Error(
+        `chain for ref ${chain.refNumber} has no cluster — build-graph runs on the M1 slice, ` +
+          'where every chain comes from a hand-curated cluster',
+      );
+    }
     const cluster = clusters.get(chain.clusterId);
     if (!cluster) throw new Error(`chain for ref ${chain.refNumber} has no cluster`);
     cluster.chains.push(chain);

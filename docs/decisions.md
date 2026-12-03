@@ -126,6 +126,32 @@ Fixed before any LLM pass is scaled: feeding 7,589 records to a model to paper
 over a boundary model we know is wrong would burn money and hide the defect.
 The LLM queue exists for the residual tail, not as the first line of defence.
 
+## Taken in M2
+
+### D13 — Two stored numbers, and Muslim's `arabicnumber` is a *string*
+`ara-bukhari` carries `arabicnumber` as a number (Fath al-Bari / Zuhair Nasir,
+with repeat labels such as `402.2`). `ara-muslim` carries `arabicnumber` as a
+**string** (`"8.01"`, `"222.02"`): the decimal suffix *is* the repeat marker of
+the Abd al-Baqi sequence, and `hadithnumber` is the Dar al-Salam sequential
+number (1..7563). `ingest` therefore stores `refLabel` (the label as printed,
+suffix preserved), `refNumber` (integer part, ordering only) and `sourceNumber`
+(the dataset's own `hadithnumber`). Earlier notes that said the Muslim Arabic
+edition has no `arabicnumber` were wrong; `data-sources.md` is corrected.
+
+### D14 — Split boundary: Prophet marker first, last narrator as a rule
+`split-isnad` takes the earliest matn-start marker *after the last tahwil
+marker*. When a report never names the Prophet ﷺ («… عن أبي موسى رضي الله عنه
+قال قالوا يا رسول الله…»), the boundary is the end of the last plausible
+narrator slot, found with the same segmenter `extract-chain` uses. A slot is
+"plausible" only if it has no flags, ≤ 8 words, no clause word, does not start
+with a matn opener (`يا`, `قالوا`, `كنا`, …) and contains no «رسول/النبي». The
+isnad is then trimmed at the first non-name slot, so a matn clause is never left
+inside it. `SplitResult.boundary` records which rule fired.
+
+*Consequence:* ref 108 no longer needs a manual override — the trimmer stops at
+«إنه ليمنعني…» — but the curated override stays and remains authoritative
+(D12). The M1 test that asserted the old flag now asserts the boundary.
+
 ## Open — owner input required
 
 ### Q1 — Repository visibility
