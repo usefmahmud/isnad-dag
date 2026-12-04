@@ -1,6 +1,17 @@
-"""Resolve the hand-written annotations to verbatim slices and write the gold file."""
+"""Resolve the hand-written annotations to verbatim slices and write the gold file.
+
+Paths are resolved from this file, not from the shell's cwd: running the script
+from `data/raw` used to drop a second gold file next to the sources.
+"""
 import json, re, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from annotations import GOLD
+
+GOLD_DIR = Path(__file__).resolve().parent
+RAW_DIR = GOLD_DIR.parent / 'raw'
+OUT = GOLD_DIR / 'gold-50.jsonl'
 
 DIAC = re.compile(r'[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]')
 PUNCT = re.compile(r'[\u060c\u061b\u061f.,:;!?()\[\]{}"\'«»\u2013\u2014\u2026|/\\-]')
@@ -61,6 +72,28 @@ def find(view, idx, needle, start=0, what='name'):
     return pos, pos + len(needle)
 
 
+ARABIC_LETTER = re.compile(r'[\u0621-\u063a\u0641-\u064a]')
+
+
+def whole_word(text, start, end):
+    """Widen [start, end) to the whole printed word.
+
+    `unified()` drops the hamza and matching ignores diacritics, so a name
+    annotated as «أنس» resolves to «أَنَس» inside «أَنَسًا» and the slice would
+    cut the tanwin off. A raw_name must be the complete printed word (D4), so
+    the slice is extended over contiguous letters and hamzas — a space ends it.
+    """
+    while True:
+        k = end
+        while k < len(text) and DIAC.match(text[k]):
+            k += 1
+        if k < len(text) and ARABIC_LETTER.match(text[k]):
+            end = k + 1
+        else:
+            break
+    return start, end
+
+
 def build(rec, ann):
     text = rec['text']
     view, idx = view_with_map(text)
@@ -77,7 +110,8 @@ def build(rec, ann):
             s, e = find(view, idx, n, cursor, f'link {order} {name!r}')
             if idx[s] >= cut:
                 raise ValueError(f'link {name!r} starts after the boundary')
-            raw = text[idx[s]: idx[e - 1] + 1].strip()
+            w0, w1 = whole_word(text, idx[s], idx[e - 1] + 1)
+            raw = text[w0:w1].strip()
             links.append({'position': len(links), 'rawName': raw, 'transmissionTerm': term})
             cursor = e
         chains.append({'kind': chain_kind(ann), 'links': links})
@@ -103,6 +137,8 @@ def build(rec, ann):
         'reviewer': 'omar',
         'reviewedAt': '2026-12-03',
         'notes': ann.get('notes', ''),
+        'needsReview': bool(ann.get('review')),
+        'reviewReasons': list(ann.get('review', [])),
     }
 
 
@@ -114,24 +150,29 @@ def chain_kind(ann):
 
 
 def load(path, book):
+    """Read the normalized `data/raw/<book>.json` written by `ingest`.
+
+    The raw file is `{book, source, fetchedAt, count, records:[RawHadith]}`;
+    the gold set is keyed by the printed reference label, not by array index.
+    """
     d = json.load(open(path))
     rows = {}
-    for h in d['hadiths']:
-        if not h['text'].strip():
+    for h in d['records']:
+        text = re.sub(r'\s+', ' ', h['arabicText']).strip()
+        if not text:
             continue
-        lab = h.get('arabicnumber')
-        label = str(lab) if lab not in (None, '') else 'ds-' + str(h['hadithnumber'])
+        label = str(h['refLabel'])
         rows[label] = {
-            'id': f'{book}:{label}', 'book': book, 'refLabel': label,
-            'refNumber': int(float(label)) if label[0].isdigit() else None,
-            'sourceNumber': h['hadithnumber'],
-            'text': re.sub(r'\s+', ' ', h['text']).strip(),
+            'id': h['id'], 'book': h['book'], 'refLabel': label,
+            'refNumber': h['refNumber'],
+            'sourceNumber': h['sourceNumber'],
+            'text': text,
         }
     return rows
 
 
-B = load('bukhari.json', 'bukhari')
-M = load('muslim.json', 'muslim')
+B = load(RAW_DIR / 'bukhari.json', 'bukhari')
+M = load(RAW_DIR / 'muslim.json', 'muslim')
 
 out, errors = [], []
 for ann in GOLD:
@@ -157,7 +198,7 @@ if errors:
     sys.exit(1)
 
 out.sort(key=lambda r: (r['book'], r['refNumber'] or 0))
-with open('gold-50.jsonl', 'w', encoding='utf-8') as fh:
+with open(OUT, 'w', encoding='utf-8') as fh:
     for row in out:
         fh.write(json.dumps(row, ensure_ascii=False) + '\n')
 

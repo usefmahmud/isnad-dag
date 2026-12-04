@@ -24,13 +24,21 @@ import { originalSlice, stripDiacritics, stripWithMap, trimVerbatim } from './ar
 
 /** Text that trails a Companion's name and is not part of it. */
 const NAME_TAIL =
-  /\s+(?:رض[يى]\s+الله\s+عن(?:ه|هما|هم|ها|هن)|رحمه\s+الله|عليه\s+السلام|على\s+المنبر|وهو\s+يقول|صلى\s+الله\s+عليه\s+وسلم)(?=\s|$)/;
+  /\s+(?:رض[يى]\s+الله\s+عن(?:هما|هم|هن|ها|ه)|رحمه\s+الله|عليه\s+السلام|على\s+المنبر|وهو\s+يقول|صلى\s+الله\s+عليه\s+وسلم|زوج\s+النبي)(?=\s|$)/;
+
+/**
+ * Longest run of words a narrator name may occupy. The cap is a guard against a
+ * matn clause being read as a name; gold names reach eleven words
+ * («أبو الطاهر أحمد بن عمرو بن عبد الله بن عمرو بن سرح المصري»).
+ */
+const NAME_MAX_WORDS = 14;
 
 /** A slot that is really the Prophet ﷺ: the graph adds that edge itself. */
 function isProphetClause(words: readonly string[]): boolean {
   const [first, second] = words;
   if (first === 'النبي' || first === 'النبيّ') return true;
   if (first === 'رسول' && second === 'الله') return true;
+  if (first === 'نبي' && second === 'الله') return true;
   if (first === 'كان' && (second === 'النبي' || second === 'رسول')) return true;
   if (lookupTerm(first)?.kind === 'link' && (second === 'النبي' || second === 'رسول')) return true;
   return false;
@@ -59,12 +67,25 @@ export interface Slot {
   flags: string[];
 }
 
+/** Where the chain names the Prophet ﷺ, and the term that introduced him. */
+export interface ProphetSlot {
+  start: number;
+  end: number;
+  term: string | null;
+}
+
 export interface Segment {
   slots: Slot[];
-  /** True when the branch opens with a sama' term (سماع); false for mu'allaq. */
+  /** True when the branch opens with a sama' term (سماع); false for muallaq. */
   startsWithSama: boolean;
   /** True when the branch explicitly ends at «رسول الله ﷺ» / «النبي ﷺ». */
   reachesProphet: boolean;
+  /**
+   * The Prophet ﷺ is the graph root, never a narrator row, so he is not in
+   * `slots`; his position is kept here because the *splitter* needs to know
+   * exactly where the chain hands over to him (decisions.md D15).
+   */
+  prophet: ProphetSlot | null;
   notes: string[];
 }
 
@@ -121,6 +142,7 @@ function buildSegment(
   let buffer: Token[] = [];
   let currentTerm: string | null = null;
   let reachesProphet = false;
+  let prophet: ProphetSlot | null = null;
 
   const flush = (): void => {
     if (buffer.length === 0) {
@@ -147,6 +169,18 @@ function buildSegment(
       // The chain has reached the Prophet ﷺ — exactly what the boundary rule cut
       // at. He is the graph root, never a narrator row.
       reachesProphet = true;
+      // The title itself («رسول الله», «النبي», «كان النبي») is the edge; the
+      // words that follow it are the report, so the slot ends with the title
+      // even when no honorific separates the two.
+      const titleWords = words[0] === 'كان' ? (words[1] === 'رسول' ? 3 : 2) : words[0] === 'النبي' ? 1 : 2;
+      const titleEnd = buffer[Math.min(buffer.length, titleWords) - 1];
+      // The *first* mention in a branch is the handover; a later «فقال رسول
+      // الله» belongs to the matn and must not move the chain's end.
+      prophet ??= {
+        start: globalStart,
+        end: offset + (titleEnd ? titleEnd.end : localEnd),
+        term: currentTerm,
+      };
       buffer = [];
       currentTerm = null;
       return;
@@ -154,7 +188,7 @@ function buildSegment(
 
     if (rawName.length > 0) {
       const flags: string[] = [];
-      if (words.length > 8) flags.push('name_too_long');
+      if (words.length > NAME_MAX_WORDS) flags.push('name_too_long');
       // A clause word anywhere in the slot (not just after the first word): the
       // M1 hard case puts the narrative verb first («… عن عبد العزيز، قال أنس،
       // إنه ليمنعني…») and the segmenter splits it into several slots.
@@ -192,7 +226,7 @@ function buildSegment(
   const firstTerm = slots[0]?.term ?? null;
   const startsWithSama = firstTerm !== null && lookupTerm(firstTerm)?.kind === 'sama';
 
-  return { slots, startsWithSama, reachesProphet, notes: [] };
+  return { slots, startsWithSama, reachesProphet, prophet, notes: [] };
 }
 
 /**
@@ -216,6 +250,60 @@ export function segmentIsnad(isnadText: string): SegmentedIsnad {
   );
 
   return { segments, notes };
+}
+
+/** «مسدد» / «عبد الله بن محمد» — one to five words, not a clause. */
+function looksLikeName(part: string): boolean {
+  const words = stripDiacritics(part)
+    .split(/\s+/)
+    .map((word) => word.replace(/[^\u0621-\u064a]/g, ''))
+    .filter(Boolean);
+  if (words.length === 0 || words.length > 5) return false;
+  if (lookupTerm(words[0]!) !== null) return false;
+  return true;
+}
+
+/**
+ * Collective narration: «حدثنا مسدد وعبد الله بن محمد» names two shaykhs under
+ * one term. Each of them transmits the rest of the chain, so the record is two
+ * chains that differ only in that slot (PLAN §5.2).
+ */
+export function splitCollectiveName(rawName: string): string[] {
+  // Two names is the common case, but «محمد بن عبيد الغبري وأبو كامل الجحدري
+  // وأحمد بن عبده» is real (Muslim 8.02): split on every و, not just one.
+  const parts = rawName.split(/\s+و\s+/);
+  if (parts.length < 2) return [rawName];
+  if (!parts.every((part) => looksLikeName(part))) return [rawName];
+  return parts.map((part) => part.trim());
+}
+
+const MAX_COLLECTIVE_VARIANTS = 8;
+
+/**
+ * Expands every branch into one branch per collective combination. A record
+ * with no collective narration comes back unchanged (the common case).
+ */
+export function expandCollective(segmented: SegmentedIsnad): SegmentedIsnad {
+  const expanded: Segment[] = [];
+
+  for (const segment of segmented.segments) {
+    let variants: Slot[][] = [[]];
+    for (const slot of segment.slots) {
+      const names = splitCollectiveName(slot.rawName);
+      variants = variants.flatMap((variant) =>
+        names.map((name) => [...variant, { ...slot, rawName: name, flags: [...slot.flags] }]),
+      );
+      if (variants.length > MAX_COLLECTIVE_VARIANTS) {
+        variants = variants.slice(0, MAX_COLLECTIVE_VARIANTS);
+      }
+    }
+
+    for (const slots of variants) {
+      expanded.push({ ...segment, slots, notes: [...segment.notes] });
+    }
+  }
+
+  return { segments: expanded, notes: [...segmented.notes] };
 }
 
 /** Every slot in reading order across all branches. */

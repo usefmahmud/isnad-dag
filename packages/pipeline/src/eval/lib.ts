@@ -45,9 +45,10 @@ export function locateMatn(record: GoldRecord): number {
   return arabicText.length - matnText.length;
 }
 
-const DIACRITICS = /[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/g;
+const BIDI_SET = '\\u200e\\u200f\\u061c\\u202a-\\u202e\\u2066-\\u2069\\ufeff';
+const DIACRITICS = new RegExp(`[\\u0610-\\u061a\\u064b-\\u065f\\u0670\\u06d6-\\u06ed\\u0640${BIDI_SET}]`, 'g');
 const PUNCTUATION = /[\u060c\u061b\u061f.,:;!?()[\]{}"'«»\u2013\u2014\u2026|/\\-]/g;
-const DIACRITIC_ONE = /[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/;
+const DIACRITIC_ONE = new RegExp(`[\\u0610-\\u061a\\u064b-\\u065f\\u0670\\u06d6-\\u06ed\\u0640${BIDI_SET}]`);
 const PUNCTUATION_ONE = /[\u060c\u061b\u061f.,:;!?()[\]{}"'«»\u2013\u2014\u2026|/\\-]/;
 
 /** Matching view of a string: no diacritics, unified letters, spaces collapsed. */

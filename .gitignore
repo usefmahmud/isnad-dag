@@ -18,3 +18,7 @@ data/out/**
 
 __pycache__/
 .DS_Store
+
+# pipeline scratch dirs
+packages/pipeline/data/
+packages/pipeline/tmp/

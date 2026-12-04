@@ -10,11 +10,21 @@
     "narrators": "tsx src/narrators.ts",
     "build-graph": "tsx src/build-graph.ts",
     "eval:split": "tsx src/eval-split.ts",
+    "eval:split-tolerance": "tsx src/eval-split-tolerance.ts",
+    "split:llm": "tsx src/llm-split-fewshot.ts",
     "eval:chain": "tsx src/eval-chain.ts",
+    "eval:chain-llm": "tsx src/eval-chain-llm.ts",
+    "extract:llm": "tsx src/extract-chain-llm.ts",
     "eval:stats": "tsx src/eval-stats.ts",
+    "report:stats": "tsx src/report-stats.ts",
+    "report:production": "tsx src/report-production.ts",
+    "extract-corpus": "tsx src/extract-corpus.ts",
+    "split-corpus": "tsx src/split-isnad.ts --corpus",
     "all": "tsx src/build-all.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "cluster:matns": "tsx src/cluster-matns.ts",
+    "eval:clusters": "tsx src/eval-clusters.ts"
   },
   "dependencies": {
     "@isnad/shared": "workspace:*",

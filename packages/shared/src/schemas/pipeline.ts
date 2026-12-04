@@ -54,9 +54,15 @@ export const SplitResultSchema = z.object({
   hadithId: z.string().min(1),
   book: BookSchema,
   refNumber: z.number().int().positive(),
-  clusterId: z.number().int().positive(),
+  /** Null until the matn-clustering stage (M4) assigns one. */
+  clusterId: z.number().int().positive().nullable(),
   isnadText: z.string().min(1),
   matnText: z.string().min(1),
+  /**
+   * How the boundary was found: the explicit «قال رسول الله / عن النبي» clause,
+   * or the last plausible narrator when the report never names the Prophet.
+   */
+  boundary: z.enum(['prophet-marker', 'last-narrator-marker']).default('prophet-marker'),
   confidence: z.number().min(0).max(1),
   needsReview: z.boolean(),
   /** Machine-readable reasons the rules were unsure; empty when clean. */
@@ -80,7 +86,8 @@ export const ChainRecordSchema = z.object({
   hadithId: z.string().min(1),
   book: BookSchema,
   refNumber: z.number().int().positive(),
-  clusterId: z.number().int().positive(),
+  /** Null until the matn-clustering stage (M4) assigns one. */
+  clusterId: z.number().int().positive().nullable(),
   kind: ChainKindSchema,
   /** Ordered from the compiler's shaykh (0) towards the Prophet ﷺ. */
   links: z.array(ExtractedLinkSchema).min(1),
@@ -88,8 +95,16 @@ export const ChainRecordSchema = z.object({
   needsReview: z.boolean(),
   /** Empty, or the reasons the extractor or the reviewer left a flag. */
   notes: z.array(z.string()),
-  /** `rules` = untouched extractor output; `manual` = reviewed correction. */
-  origin: z.enum(['rules', 'manual']),
+  /** `rules` = untouched extractor output; `llm` = model extraction; `manual` = reviewed correction. */
+  origin: z.enum(['rules', 'llm', 'manual']),
+  /**
+   * Identity of the tahwil group this chain belongs to: every branch printed
+   * around one «ح» shares it, so a reviewer can rebuild the record's structure.
+   */
+  groupId: z.string().min(1).default(''),
+  /** 0-based branch index inside the group; 0/1 when there is no tahwil. */
+  branchIndex: z.number().int().nonnegative().default(0),
+  branchCount: z.number().int().positive().default(1),
 });
 
 export type ChainRecord = z.infer<typeof ChainRecordSchema>;

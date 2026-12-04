@@ -66,13 +66,59 @@ describe('gold-50', () => {
 
   it('covers the strata the plan requires', () => {
     const chains = records.flatMap((row) => row.chains);
-    expect(chains.filter((chain) => chain.kind === 'tahwil').length).toBeGreaterThanOrEqual(8);
+    const rowsWith = (stratum: string) => records.filter((row) => row.strata.includes(stratum as never));
+    expect(rowsWith('tahwil').length).toBeGreaterThanOrEqual(8);
+    expect(rowsWith('muallaq').length).toBeGreaterThanOrEqual(5);
+    expect(rowsWith('mursal').length).toBeGreaterThanOrEqual(3);
+    expect(rowsWith('similar-names').length).toBeGreaterThanOrEqual(5);
+    expect(rowsWith('collective').length).toBeGreaterThanOrEqual(5);
+    // every declared stratum must show up as a chain kind where it has one
     expect(chains.filter((chain) => chain.kind === 'muallaq').length).toBeGreaterThanOrEqual(5);
     expect(chains.filter((chain) => chain.kind === 'mursal').length).toBeGreaterThanOrEqual(3);
-    const similar = records.filter((row) => row.strata.includes('similar-names'));
-    expect(similar.length).toBeGreaterThanOrEqual(5);
-    const collective = records.filter((row) => row.strata.includes('collective'));
-    expect(collective.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('keeps each chain in reading order inside the isnad', () => {
+    const strip = (text: string): string => text.replace(/\s+/g, ' ').trim();
+    for (const row of records) {
+      for (const chain of row.chains) {
+        let cursor = 0;
+        for (const link of chain.links) {
+          const at = strip(row.isnadText).indexOf(strip(link.rawName), cursor);
+          expect(at, `${row.hadithId}: ${link.rawName} out of order`).toBeGreaterThanOrEqual(0);
+          cursor = at + strip(link.rawName).length;
+        }
+      }
+    }
+  });
+
+  it('does not claim a stratum its chains contradict', () => {
+    for (const row of records) {
+      const kinds = new Set(row.chains.map((chain) => chain.kind));
+      if (row.strata.includes('muallaq')) expect(kinds.has('muallaq'), row.hadithId).toBe(true);
+      if (row.strata.includes('mursal')) expect(kinds.has('mursal'), row.hadithId).toBe(true);
+      // a tahwil row is one whose branches are divided by «ح»; every branch is a tahwil chain
+      if (row.strata.includes('tahwil')) expect([...kinds], row.hadithId).toEqual(['tahwil']);
+    }
+  });
+
+  it('writes a note for every record', () => {
+    for (const row of records) {
+      expect(row.notes.trim().length, `${row.hadithId} has no note`).toBeGreaterThan(0);
+    }
+  });
+
+  it('flags uncertain rows with a reason, and only those', () => {
+    for (const row of records) {
+      if (row.needsReview) {
+        expect(row.reviewReasons.length, `${row.hadithId} flagged without a reason`).toBeGreaterThan(0);
+      } else {
+        expect(row.reviewReasons, `${row.hadithId} has reasons but is not flagged`).toEqual([]);
+      }
+    }
+    // the flag must stay rare enough to be meaningful, and the owner asked for it to exist
+    const flagged = records.filter((row) => row.needsReview);
+    expect(flagged.length).toBeGreaterThan(0);
+    expect(flagged.length).toBeLessThanOrEqual(10);
   });
 
   it('names a reviewer for every record', () => {
